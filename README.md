@@ -2,6 +2,10 @@
 
 在 Windows AGY 中使用 Gemini 网页账号聊天、查看本地项目、规划和修改代码的独立 MCP App。Python 服务只使用标准库；界面、历史、文件预览、改动 Review 和浏览器工具由本项目提供，推理由独立的 Gemini Web API 后端提供。
 
+![Gemini Direct 对话与文件差异预览](docs/images/workspace.png)
+
+**界面示例预览**：截图中的对话、文件差异和命令输出为合成数据。更多界面与操作见 [使用截图](docs/SCREENSHOTS.md)。
+
 **Gemini 网页账号承担推理额度。** AGY 提供界面与本地工具宿主，Gemini Direct 页面不发起 AGY 原生模型回合。MCP 是调用通道，没有独立额度。网页接口没有可靠的剩余额度字段，模型列表和用量统计不能换算成剩余额度。
 
 ## 运行组合
