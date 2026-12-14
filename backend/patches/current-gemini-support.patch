@@ -1,0 +1,1103 @@
+diff --git a/.dockerignore b/.dockerignore
+index 9313402..8174e49 100644
+--- a/.dockerignore
++++ b/.dockerignore
+@@ -1,6 +1,7 @@
+ .git
+ .cookies
+ .env
++.env.*
+ .env.example
+ Dockerfile
+ README.md
+diff --git a/internal/modules/gemini/gemini_service.go b/internal/modules/gemini/gemini_service.go
+index dcff479..f3cf30c 100644
+--- a/internal/modules/gemini/gemini_service.go
++++ b/internal/modules/gemini/gemini_service.go
+@@ -5,8 +5,9 @@ import (
+ 	"encoding/base64"
+ 	"encoding/json"
+ 	"fmt"
++	"strconv"
+ 	"strings"
+-	"time"
++	"unicode/utf8"
+ 
+ 	"gemini-web-to-api/internal/commons/models"
+ 	"gemini-web-to-api/internal/commons/utils"
+@@ -21,13 +22,16 @@ type GeminiService struct {
+ 	log    *zap.Logger
+ 	// generate sends a prompt to Gemini; tests replace it.
+ 	generate func(ctx context.Context, prompt string, options ...providers.GenerateOption) (*providers.Response, error)
++	// Optional: older/fake providers can keep using the completed-response path.
++	generateStream func(ctx context.Context, prompt string, onText func(string) bool, options ...providers.GenerateOption) (*providers.Response, error)
+ }
+ 
+ func NewGeminiService(client *providers.Client, log *zap.Logger) *GeminiService {
+ 	return &GeminiService{
+-		client:   client,
+-		log:      log,
+-		generate: client.GenerateContent,
++		client:         client,
++		log:            log,
++		generate:       client.GenerateContent,
++		generateStream: client.GenerateContentStream,
+ 	}
+ }
+ 
+@@ -57,7 +61,10 @@ func (s *GeminiService) GenerateContent(ctx context.Context, modelID string, req
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	return s.generateResponse(req, prompt, response), nil
++}
+ 
++func (s *GeminiService) generateResponse(req dto.GeminiGenerateRequest, prompt string, response *providers.Response) *dto.GeminiGenerateResponse {
+ 	// Logic: Construct Response
+ 	resParts := []dto.Part{}
+ 	finishReason := "STOP"
+@@ -122,7 +129,7 @@ func (s *GeminiService) GenerateContent(ctx context.Context, modelID string, req
+ 			CandidatesTokenCount: int32(tokens.CompletionTokens),
+ 			TotalTokenCount:      int32(tokens.TotalTokens),
+ 		},
+-	}, nil
++	}
+ }
+ 
+ func (s *GeminiService) buildPrompt(req dto.GeminiGenerateRequest) (string, []providers.InputFile, error) {
+@@ -219,17 +226,109 @@ func historyPartText(part dto.Part) string {
+ 	return ""
+ }
+ 
+-// GenerateContentStream handles Gemini's streaming simulation logic in the service layer.
++// GenerateContentStream forwards real upstream text and finishes with the
++// authoritative tool/file parts and usage. Providers without streaming support
++// retain the completed-response fallback.
+ func (s *GeminiService) GenerateContentStream(ctx context.Context, modelID string, req dto.GeminiGenerateRequest, onEvent func(dto.GeminiGenerateResponse) bool) error {
+-	resp, err := s.GenerateContent(ctx, modelID, req)
++	if s.generateStream == nil || providers.IsMusicModel(modelID) {
++		resp, err := s.GenerateContent(ctx, modelID, req)
++		if err != nil {
++			return err
++		}
++		return s.streamContent(ctx, resp, onEvent)
++	}
++	prompt, files, err := s.buildPrompt(req)
++	if err != nil {
++		return err
++	}
++	opts := []providers.GenerateOption{providers.WithModel(modelID)}
++	if len(files) > 0 {
++		opts = append(opts, providers.WithInputFiles(files))
++	}
++	if req.HasToolsEnabled() {
++		// Project before the provider marks text as delivered: private call
++		// envelopes must retain retries when no assistant text was exposed.
++		opts = append(opts, providers.WithStreamTextTransform(toolBridgeTextPrefix))
++	}
++	streamCtx, cancel := context.WithCancel(ctx)
++	defer cancel()
++	stopped := false
++	emitted := ""
++	emit := func(part dto.Part) bool {
++		if streamCtx.Err() != nil {
++			return false
++		}
++		if !onEvent(dto.GeminiGenerateResponse{Candidates: []dto.Candidate{{
++			Index: 0, Content: dto.Content{Role: "model", Parts: []dto.Part{part}},
++		}}}) {
++			stopped = true
++			cancel()
++			return false
++		}
++		return true
++	}
++	response, err := s.generateStream(streamCtx, prompt, func(delta string) bool {
++		if delta == "" {
++			return streamCtx.Err() == nil
++		}
++		if !emit(dto.Part{Text: delta}) {
++			return false
++		}
++		emitted += delta
++		return true
++	}, opts...)
++	if stopped {
++		return nil
++	}
+ 	if err != nil {
+ 		return err
+ 	}
+-	return s.streamContent(ctx, resp, onEvent)
++	if req.HasToolsEnabled() {
++		calls, content := s.parseToolBridgeOutput(req, response.Text)
++		cleaned := strings.TrimSpace(utils.StripAutoLinkedURLs(response.Text))
++		if len(calls) == 0 && content == utils.StripAutoLinkedURLs(response.Text) &&
++			(strings.HasPrefix(cleaned, "{") || strings.HasPrefix(cleaned, "[") || strings.HasPrefix(cleaned, "```")) {
++			return fmt.Errorf("invalid Gemini tool bridge envelope")
++		}
++	}
++	resp := s.generateResponse(req, prompt, response)
++	var finalText strings.Builder
++	for _, part := range resp.Candidates[0].Content.Parts {
++		if !part.Thought {
++			finalText.WriteString(part.Text)
++		}
++	}
++	if !strings.HasPrefix(finalText.String(), emitted) {
++		return fmt.Errorf("Gemini final answer differs from streamed text")
++	}
++	// Remove only the text already delivered. Thought summaries, tools and
++	// files still pass through the shared final response path.
++	for i := range resp.Candidates[0].Content.Parts {
++		part := &resp.Candidates[0].Content.Parts[i]
++		if part.Thought {
++			continue
++		}
++		if part.FunctionCall != nil && emitted != "" {
++			return fmt.Errorf("tool bridge changed from streamed text to a function call")
++		}
++		if part.Text != "" {
++			if !strings.HasPrefix(part.Text, emitted) {
++				return fmt.Errorf("Gemini final answer differs from streamed text")
++			}
++			part.Text = part.Text[len(emitted):]
++		}
++	}
++	if streamCtx.Err() != nil {
++		return streamCtx.Err()
++	}
++	return s.streamContent(streamCtx, resp, onEvent)
+ }
+ 
+ // streamContent replays a finished response as streamGenerateContent chunks.
+ func (s *GeminiService) streamContent(ctx context.Context, resp *dto.GeminiGenerateResponse, onEvent func(dto.GeminiGenerateResponse) bool) error {
++	if err := ctx.Err(); err != nil {
++		return err
++	}
+ 	if len(resp.Candidates) == 0 || len(resp.Candidates[0].Content.Parts) == 0 {
+ 		return nil
+ 	}
+@@ -249,29 +348,26 @@ func (s *GeminiService) streamContent(ctx context.Context, resp *dto.GeminiGener
+ 		return nil
+ 	}
+ 
+-	// Simulated text streaming part-by-part
++	// Finished/fallback responses need no artificial pacing.
+ 	for _, part := range candidate.Content.Parts {
+ 		if part.Text == "" {
+ 			continue
+ 		}
+-		chunks := utils.SplitResponseIntoChunks(part.Text, 30)
+-		for _, content := range chunks {
+-			if !onEvent(dto.GeminiGenerateResponse{
+-				Candidates: []dto.Candidate{
+-					{
+-						Index: 0,
+-						Content: dto.Content{
+-							Role:  "model",
+-							Parts: []dto.Part{{Text: content, Thought: part.Thought}},
+-						},
++		if ctx.Err() != nil {
++			return ctx.Err()
++		}
++		if !onEvent(dto.GeminiGenerateResponse{
++			Candidates: []dto.Candidate{
++				{
++					Index: 0,
++					Content: dto.Content{
++						Role:  "model",
++						Parts: []dto.Part{{Text: part.Text, Thought: part.Thought}},
+ 					},
+ 				},
+-			}) {
+-				return nil
+-			}
+-			if !utils.SleepWithCancel(ctx, 30*time.Millisecond) {
+-				return nil
+-			}
++			},
++		}) {
++			return nil
+ 		}
+ 	}
+ 
+@@ -287,6 +383,9 @@ func (s *GeminiService) streamContent(ctx context.Context, resp *dto.GeminiGener
+ 	if len(fileParts) > 0 {
+ 		final.Content = dto.Content{Role: "model", Parts: fileParts}
+ 	}
++	if err := ctx.Err(); err != nil {
++		return err
++	}
+ 	onEvent(dto.GeminiGenerateResponse{Candidates: []dto.Candidate{final}, UsageMetadata: resp.UsageMetadata})
+ 
+ 	return nil
+@@ -302,6 +401,122 @@ type toolBridgeCall struct {
+ 	Arguments json.RawMessage `json:"arguments"`
+ }
+ 
++// toolBridgeTextPrefix accepts a JSON object whose status is already "text"
++// and reads only its content string. Ambiguous, malformed and call envelopes
++// stay buffered for parseToolBridgeOutput; no raw bridge JSON reaches clients.
++func toolBridgeTextPrefix(raw string) string {
++	raw = strings.TrimSpace(raw)
++	if strings.HasPrefix(raw, "```") {
++		i := strings.IndexByte(raw, '\n')
++		if i < 0 {
++			return ""
++		}
++		raw = strings.TrimSpace(raw[i+1:])
++	}
++	decoder := json.NewDecoder(strings.NewReader(raw))
++	token, err := decoder.Token()
++	if err != nil || token != json.Delim('{') {
++		return ""
++	}
++	status := ""
++	seen := make(map[string]bool)
++	for decoder.More() {
++		token, err = decoder.Token()
++		key, ok := token.(string)
++		if err != nil || !ok || seen[key] {
++			return ""
++		}
++		seen[key] = true
++		switch key {
++		case "status":
++			if decoder.Decode(&status) != nil || status != "text" {
++				return ""
++			}
++		case "content":
++			if status != "text" {
++				return ""
++			}
++			rest := strings.TrimLeft(raw[decoder.InputOffset():], " \t\r\n")
++			if !strings.HasPrefix(rest, ":") {
++				return ""
++			}
++			return decodeJSONStringPrefix(strings.TrimLeft(rest[1:], " \t\r\n"))
++		case "tool_calls":
++			return ""
++		default:
++			var ignored json.RawMessage
++			if decoder.Decode(&ignored) != nil {
++				return ""
++			}
++		}
++	}
++	return ""
++}
++
++// decodeJSONStringPrefix decodes complete characters only. In particular, an
++// incomplete escape or UTF-16 surrogate pair cannot leak a replacement rune
++// that would change when the next upstream frame arrives.
++func decodeJSONStringPrefix(raw string) string {
++	if !strings.HasPrefix(raw, `"`) {
++		return ""
++	}
++	end := 1
++	for end < len(raw) {
++		i := end
++		if raw[i] < 0x20 {
++			// The final bridge parser can repair literal control characters;
++			// keep that suffix private rather than retracting a valid prefix.
++			break
++		}
++		if raw[i] == '"' {
++			var text string
++			if json.Unmarshal([]byte(raw[:i+1]), &text) == nil {
++				return text
++			}
++			return ""
++		}
++		if raw[i] == '\\' {
++			if i+1 >= len(raw) {
++				break
++			}
++			if raw[i+1] != 'u' {
++				end += 2
++				continue
++			}
++			if i+6 > len(raw) {
++				break
++			}
++			code, err := strconv.ParseUint(raw[i+2:i+6], 16, 16)
++			if err != nil || code >= 0xdc00 && code <= 0xdfff {
++				return ""
++			}
++			if code >= 0xd800 && code <= 0xdbff {
++				if i+12 > len(raw) {
++					break
++				}
++				low, err := strconv.ParseUint(raw[i+8:i+12], 16, 16)
++				if raw[i+6:i+8] != `\u` || err != nil || low < 0xdc00 || low > 0xdfff {
++					return ""
++				}
++				end += 12
++			} else {
++				end += 6
++			}
++			continue
++		}
++		_, size := utf8.DecodeRuneInString(raw[i:])
++		if size == 1 && raw[i] >= utf8.RuneSelf {
++			break
++		}
++		end += size
++	}
++	var text string
++	if json.Unmarshal([]byte(raw[:end]+`"`), &text) == nil {
++		return text
++	}
++	return ""
++}
++
+ func (s *GeminiService) buildToolBridgePrompt(req dto.GeminiGenerateRequest, basePrompt string) string {
+ 	var b strings.Builder
+ 	b.WriteString("You are a Gemini assistant running behind a bridge that supports function calling.\n")
+diff --git a/internal/modules/providers/gemini_service.go b/internal/modules/providers/gemini_service.go
+index 4f1820e..46bc7e1 100644
+--- a/internal/modules/providers/gemini_service.go
++++ b/internal/modules/providers/gemini_service.go
+@@ -257,7 +257,11 @@ func (c *Client) Init(ctx context.Context) error {
+ // failed Init does not start it, so a later cookie push does.
+ func (c *Client) ensureAutoRefresh() {
+ 	if c.autoRefresh {
+-		c.refreshOnce.Do(func() { go c.startAutoRefresh() })
++		c.refreshOnce.Do(func() {
++			c.log.Info("Automatic Gemini session refresh enabled",
++				zap.Int("interval_minutes", int(c.refreshInterval/time.Minute)))
++			go c.startAutoRefresh()
++		})
+ 	}
+ }
+ 
+@@ -593,6 +597,14 @@ func (c *Client) GenerateContent(ctx context.Context, prompt string, options ...
+ 	return c.generateContent(ctx, prompt, nil, options...)
+ }
+ 
++// GenerateContentStream forwards assistant text deltas as upstream frames
++// arrive, then returns the authoritative response (including files and usage).
++// A false callback cancels the read. Once text was sent, failures are returned
++// without retrying a new answer into the same stream.
++func (c *Client) GenerateContentStream(ctx context.Context, prompt string, onText func(string) bool, options ...GenerateOption) (*Response, error) {
++	return c.generateContentWithStream(ctx, prompt, nil, onText, options...)
++}
++
+ // ResolveModel validates a requested public model name and returns the
+ // canonical model metadata currently advertised by Gemini Web.
+ func (c *Client) ResolveModel(requested string) (ModelInfo, error) {
+@@ -621,6 +633,10 @@ func (c *Client) ResolveModel(requested string) (ModelInfo, error) {
+ }
+ 
+ func (c *Client) generateContent(ctx context.Context, prompt string, metadata []interface{}, options ...GenerateOption) (*Response, error) {
++	return c.generateContentWithStream(ctx, prompt, metadata, nil, options...)
++}
++
++func (c *Client) generateContentWithStream(ctx context.Context, prompt string, metadata []interface{}, onText func(string) bool, options ...GenerateOption) (*Response, error) {
+ 	config := &GenerateConfig{}
+ 	for _, opt := range options {
+ 		opt(config)
+@@ -810,12 +826,21 @@ func (c *Client) generateContent(ctx context.Context, prompt string, metadata []
+ 		if config.Video != nil || config.Music != nil {
+ 			firstResponseTimeout, streamIdleTimeout = 0, 0
+ 		}
+-		respBytes, err := readGenerateStream(ctx, httpResp.Body, firstResponseTimeout, streamIdleTimeout, c.streamDebugLogger())
++		answer := incrementalAnswer{client: c, onText: onText, transform: config.StreamTextTransform}
++		// Tool-generated files are assembled only by the final parser; their
++		// placeholders are not stable cumulative assistant text.
++		if config.Video != nil || config.Music != nil || config.Canvas {
++			answer.onText = nil
++		}
++		respBytes, err := readGenerateStreamFrames(ctx, httpResp.Body, firstResponseTimeout, streamIdleTimeout, c.streamDebugLogger(), answer.frame)
+ 		if err != nil {
+ 			if ctxErr := ctx.Err(); ctxErr != nil {
+ 				return nil, ctxErr
+ 			}
+ 			lastErr = annotateAttachmentError(err, len(uploadedFiles))
++			if answer.emitted != "" || errors.Is(err, context.Canceled) {
++				return nil, lastErr
++			}
+ 			c.log.Warn("Gemini stream failed, retrying like Redo",
+ 				zap.Error(err),
+ 				zap.Int("attempt", attempt),
+@@ -832,6 +857,9 @@ func (c *Client) generateContent(ctx context.Context, prompt string, metadata []
+ 		if parseErr != nil {
+ 			parseErr = annotateAttachmentError(parseErr, len(uploadedFiles))
+ 			lastErr = parseErr
++			if answer.emitted != "" {
++				return nil, parseErr
++			}
+ 			var rejected *RequestRejectedError
+ 			if errors.As(parseErr, &rejected) && !rejected.Retryable() {
+ 				c.log.Warn("Gemini rejected the request; not retrying",
+@@ -849,12 +877,18 @@ func (c *Client) generateContent(ctx context.Context, prompt string, metadata []
+ 		}
+ 		if isErrorReply(result.Text, c.errorReplies) {
+ 			lastErr = fmt.Errorf("%w: %q", errGeminiErrorReply, strings.TrimSpace(result.Text))
++			if answer.emitted != "" {
++				return nil, lastErr
++			}
+ 			c.log.Warn("Gemini returned a canned error reply, retrying like Redo",
+ 				zap.String("reply", strings.TrimSpace(result.Text)),
+ 				zap.Int("attempt", attempt),
+ 			)
+ 			continue
+ 		}
++		if err := answer.send(result.Text); err != nil {
++			return nil, err
++		}
+ 		result.Model = selectedModel.ID
+ 		result.ModelID = selectedModel.ModelID
+ 		result.RequestedModel = strings.TrimSpace(config.Model)
+diff --git a/internal/modules/providers/gemini_stream.go b/internal/modules/providers/gemini_stream.go
+index f3bff06..a9ef73a 100644
+--- a/internal/modules/providers/gemini_stream.go
++++ b/internal/modules/providers/gemini_stream.go
+@@ -44,6 +44,8 @@ type streamSignals struct {
+ 	finished  bool   // the ["e", ...] end-of-response frame arrived
+ 	sawAnswer bool   // a frame carried answer content
+ 	bardErr   string // a BardErrorInfo frame arrived
++	onFrame   func([]byte) error
++	frameErr  error
+ }
+ 
+ // scanFrames inspects the complete lines of data starting at offset and returns
+@@ -57,10 +59,16 @@ func scanFrames(data []byte, offset int, s *streamSignals) int {
+ 		}
+ 		inspectFrameLine(data[offset:offset+nl], s)
+ 		offset += nl + 1
++		if s.bardErr != "" || s.frameErr != nil || s.finished {
++			return offset
++		}
+ 	}
+ }
+ 
+ func inspectFrameLine(raw []byte, s *streamSignals) {
++	if s.onFrame != nil && s.frameErr == nil {
++		s.frameErr = s.onFrame(raw)
++	}
+ 	line := strings.TrimPrefix(strings.TrimSpace(string(raw)), ")]}'")
+ 	if !strings.HasPrefix(line, "[") {
+ 		return
+@@ -114,6 +122,10 @@ func inspectFrameLine(raw []byte, s *streamSignals) {
+ // firstResponse or the stream goes quiet for idle after the answer started.
+ // A zero duration disables that timeout.
+ func readGenerateStream(ctx context.Context, body io.ReadCloser, firstResponse, idle time.Duration, onChunk func(elapsed time.Duration, chunk []byte)) ([]byte, error) {
++	return readGenerateStreamFrames(ctx, body, firstResponse, idle, onChunk, nil)
++}
++
++func readGenerateStreamFrames(ctx context.Context, body io.ReadCloser, firstResponse, idle time.Duration, onChunk func(time.Duration, []byte), onFrame func([]byte) error) ([]byte, error) {
+ 	type readResult struct {
+ 		chunk []byte
+ 		err   error
+@@ -146,7 +158,7 @@ func readGenerateStream(ctx context.Context, body io.ReadCloser, firstResponse,
+ 
+ 	start := time.Now()
+ 	var data []byte
+-	var signals streamSignals
++	signals := streamSignals{onFrame: onFrame}
+ 	offset := 0
+ 	for {
+ 		timeout := firstResponse
+@@ -170,6 +182,9 @@ func readGenerateStream(ctx context.Context, body io.ReadCloser, firstResponse,
+ 				if signals.bardErr != "" {
+ 					return data, &bardError{msg: signals.bardErr}
+ 				}
++				if signals.frameErr != nil {
++					return data, signals.frameErr
++				}
+ 				if signals.finished {
+ 					return data, nil
+ 				}
+@@ -181,6 +196,9 @@ func readGenerateStream(ctx context.Context, body io.ReadCloser, firstResponse,
+ 					if signals.bardErr != "" {
+ 						return data, &bardError{msg: signals.bardErr}
+ 					}
++					if signals.frameErr != nil {
++						return data, signals.frameErr
++					}
+ 					return data, nil
+ 				}
+ 				return data, fmt.Errorf("failed to read generate response: %w", r.err)
+@@ -197,6 +215,77 @@ func readGenerateStream(ctx context.Context, body io.ReadCloser, firstResponse,
+ 	}
+ }
+ 
++// incrementalAnswer uses the same parser as completed responses, so thinking
++// markers and citation cleanup cannot enter the assistant stream as raw text.
++// Gemini sends cumulative snapshots, rather than independent text deltas.
++type incrementalAnswer struct {
++	client    *Client
++	onText    func(string) bool
++	emitted   string
++	transform func(string) string
++}
++
++var errStreamRevised = errors.New("gemini revised text already sent to the stream")
++
++func (a *incrementalAnswer) frame(raw []byte) error {
++	if a.onText == nil {
++		return nil
++	}
++	response, err := a.client.parseResponse(string(raw))
++	if err != nil {
++		// Status/label frames have no answer. Protocol errors are handled by
++		// the reader and the authoritative parser after the attempt finishes.
++		return nil
++	}
++	text := response.Text
++	if text == "" {
++		return nil // file-only updates do not replace the cumulative answer
++	}
++	for _, reply := range a.client.errorReplies {
++		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(reply)), strings.ToLower(strings.TrimSpace(text))) {
++			return nil // keep retryable canned replies private
++		}
++	}
++	// These constructs can be rewritten by the completed-response sanitizer.
++	// Keep their suffix private until final parsing, including partial markers
++	// and markdown auto-links. Ordinary prose is forwarded immediately.
++	if i := strings.IndexAny(text, "[<`"); i >= 0 {
++		text = text[:i]
++	}
++	if i := strings.Index(text, "http"); i >= 0 {
++		text = text[:i] // an immersive canvas link can later become a file
++	}
++	text = strings.TrimRight(text, " \t\r\n")
++	// A URL prefix may be split across cumulative snapshots (h -> ht ->
++	// http). Keep the ambiguous suffix so a later canvas URL cannot retract
++	// characters already sent to the client.
++	for _, prefix := range []string{"htt", "ht", "h"} {
++		if strings.HasSuffix(text, prefix) {
++			text = strings.TrimRight(strings.TrimSuffix(text, prefix), " \t\r\n")
++			break
++		}
++	}
++	return a.send(text)
++}
++
++func (a *incrementalAnswer) send(text string) error {
++	if a.transform != nil {
++		text = a.transform(text)
++	}
++	if !strings.HasPrefix(text, a.emitted) {
++		return errStreamRevised
++	}
++	delta := text[len(a.emitted):]
++	if delta == "" || a.onText == nil {
++		return nil
++	}
++	if !a.onText(delta) {
++		return context.Canceled
++	}
++	a.emitted = text
++	return nil
++}
++
+ // isErrorReply reports whether text is exactly one of the canned failure
+ // messages, ignoring case and surrounding whitespace.
+ func isErrorReply(text string, replies []string) bool {
+diff --git a/internal/modules/providers/gemini_stream_test.go b/internal/modules/providers/gemini_stream_test.go
+index fd5c376..889bc55 100644
+--- a/internal/modules/providers/gemini_stream_test.go
++++ b/internal/modules/providers/gemini_stream_test.go
+@@ -4,9 +4,12 @@ import (
+ 	"context"
+ 	"errors"
+ 	"io"
++	"net/http"
+ 	"strings"
+ 	"testing"
+ 	"time"
++
++	"go.uber.org/zap"
+ )
+ 
+ const (
+@@ -146,3 +149,196 @@ func TestIsErrorReply(t *testing.T) {
+ 		t.Error("empty pattern list must never match")
+ 	}
+ }
++
++func streamTestClient(t *testing.T, nextBody func() io.ReadCloser) (*Client, *int) {
++	t.Helper()
++	original := http.DefaultTransport
++	t.Cleanup(func() { http.DefaultTransport = original })
++	requests := 0
++	http.DefaultTransport = generationTestTransport(func(r *http.Request) (*http.Response, error) {
++		requests++
++		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: nextBody(), Request: r}, nil
++	})
++	return &Client{at: "test-token", cachedModels: generationTestModels(), log: zap.NewNop(),
++		maxRetries: 3, firstResponseTimeout: time.Second, streamIdleTimeout: time.Second,
++		errorReplies: defaultErrorReplies}, &requests
++}
++
++func TestGenerateContentStreamEmitsBeforeEOFAndDeduplicatesSnapshots(t *testing.T) {
++	r, w := pipeBody()
++	t.Cleanup(func() { _ = w.Close() })
++	client, requests := streamTestClient(t, func() io.ReadCloser { return r })
++	first := make(chan string, 1)
++	release := make(chan struct{})
++	t.Cleanup(func() {
++		select {
++		case <-release:
++		default:
++			close(release)
++		}
++	})
++	go func() {
++		writeLines(w, buildWireLine(t, answerFrame("Hel")))
++		<-release
++		writeLines(w, buildWireLine(t, answerFrame("Hello")), buildWireLine(t, answerFrame("Hello")), frameEnd)
++		// Deliberately no EOF: the e frame must finish the turn.
++	}()
++	var deltas []string
++	var response *Response
++	done := make(chan error, 1)
++	go func() {
++		var err error
++		response, err = client.GenerateContentStream(context.Background(), "Hello", func(delta string) bool {
++			deltas = append(deltas, delta)
++			if len(deltas) == 1 {
++				first <- delta
++			}
++			return true
++		})
++		done <- err
++	}()
++	select {
++	case delta := <-first:
++		if delta != "Hel" {
++			t.Fatalf("first delta = %q", delta)
++		}
++	case <-time.After(2 * time.Second):
++		t.Fatal("no text before upstream EOF")
++	}
++	select {
++	case err := <-done:
++		t.Fatalf("finished before upstream end: %v", err)
++	default:
++	}
++	close(release)
++	select {
++	case err := <-done:
++		if err != nil {
++			t.Fatal(err)
++		}
++	case <-time.After(2 * time.Second):
++		t.Fatal("waited for EOF after upstream end")
++	}
++	if strings.Join(deltas, "") != "Hello" || len(deltas) != 2 || response.Text != "Hello" || *requests != 1 {
++		t.Fatalf("response=%+v deltas=%q requests=%d", response, deltas, *requests)
++	}
++}
++
++func TestGenerateContentStreamDoesNotRetryAfterPartialFailure(t *testing.T) {
++	for _, failure := range []string{frameBard, "read failure", "stall", "revision"} {
++		t.Run(failure, func(t *testing.T) {
++			r, w := pipeBody()
++			t.Cleanup(func() { _ = w.Close() })
++			client, requests := streamTestClient(t, func() io.ReadCloser { return r })
++			client.streamIdleTimeout = 30 * time.Millisecond
++			go func() {
++				writeLines(w, buildWireLine(t, answerFrame("Hello")))
++				switch failure {
++				case frameBard:
++					writeLines(w, frameBard)
++				case "read failure":
++					_ = w.CloseWithError(errors.New("broken upstream"))
++				case "revision":
++					writeLines(w, buildWireLine(t, answerFrame("Changed")), frameEnd)
++				}
++			}()
++			text := ""
++			_, err := client.GenerateContentStream(context.Background(), "Hello", func(delta string) bool { text += delta; return true })
++			if err == nil || text != "Hello" || *requests != 1 {
++				t.Fatalf("err=%v text=%q requests=%d", err, text, *requests)
++			}
++		})
++	}
++}
++
++func TestGenerateContentStreamRetriesPrivateCannedReply(t *testing.T) {
++	bodies := []string{
++		wireStream(t, answerFrame("I seem"), answerFrame(defaultErrorReplies[0])) + "\n" + frameEnd + "\n",
++		wireStream(t, answerFrame("Hello")) + "\n" + frameEnd + "\n",
++	}
++	index := 0
++	client, requests := streamTestClient(t, func() io.ReadCloser {
++		body := bodies[index]
++		index++
++		return io.NopCloser(strings.NewReader(body))
++	})
++	text := ""
++	response, err := client.GenerateContentStream(context.Background(), "Hello", func(delta string) bool { text += delta; return true })
++	if err != nil || text != "Hello" || response.Text != "Hello" || *requests != 2 {
++		t.Fatalf("response=%+v err=%v text=%q requests=%d", response, err, text, *requests)
++	}
++}
++
++func TestGenerateContentStreamCancelsWhenConsumerStops(t *testing.T) {
++	r, w := pipeBody()
++	t.Cleanup(func() { _ = w.Close() })
++	client, requests := streamTestClient(t, func() io.ReadCloser { return r })
++	go writeLines(w, buildWireLine(t, answerFrame("Hello")))
++	_, err := client.GenerateContentStream(context.Background(), "Hello", func(string) bool { return false })
++	if !errors.Is(err, context.Canceled) || *requests != 1 {
++		t.Fatalf("err=%v requests=%d", err, *requests)
++	}
++}
++
++func TestGenerateContentStreamKeepsThinkingMarkersPrivate(t *testing.T) {
++	frames := wireStream(t,
++		thinkingLabelFrame("Thinking summary"),
++		answerFrame("<ctrl94>thought\nlegacy summary"),
++		answerFrame("<ctrl94>thought\nlegacy summary\n<ctrl95>Hello"),
++	) + "\n" + frameEnd + "\n"
++	client, _ := streamTestClient(t, func() io.ReadCloser { return io.NopCloser(strings.NewReader(frames)) })
++	text := ""
++	response, err := client.GenerateContentStream(context.Background(), "Hello", func(delta string) bool { text += delta; return true })
++	if err != nil || text != "Hello" || response.ReasoningText != "Thinking summary" {
++		t.Fatalf("response=%+v err=%v text=%q", response, err, text)
++	}
++}
++
++func TestGenerateContentStreamRetriesWhileProjectedToolOutputIsPrivate(t *testing.T) {
++	bodies := []string{
++		wireStream(t, answerFrame(`{"status":"call","tool_calls":`)) + "\n" + frameBard + "\n",
++		wireStream(t, answerFrame(`{"status":"text","content":"Hello"}`)) + "\n" + frameEnd + "\n",
++	}
++	index := 0
++	client, requests := streamTestClient(t, func() io.ReadCloser {
++		body := bodies[index]
++		index++
++		return io.NopCloser(strings.NewReader(body))
++	})
++	project := func(snapshot string) string {
++		const prefix = `{"status":"text","content":"`
++		if !strings.HasPrefix(snapshot, prefix) {
++			return ""
++		}
++		return strings.TrimSuffix(strings.TrimPrefix(snapshot, prefix), `"}`)
++	}
++	text := ""
++	response, err := client.GenerateContentStream(context.Background(), "Hello", func(delta string) bool { text += delta; return true }, WithStreamTextTransform(project))
++	if err != nil || text != "Hello" || response.Text != `{"status":"text","content":"Hello"}` || *requests != 2 {
++		t.Fatalf("response=%+v err=%v text=%q requests=%d", response, err, text, *requests)
++	}
++}
++
++func TestGenerateContentStreamHoldsSplitURLPrefix(t *testing.T) {
++	frames := wireStream(t, answerFrame("Look h"), answerFrame("Look ht"), answerFrame("Look htt"), answerFrame("Look https://example.test")) + "\n" + frameEnd + "\n"
++	client, _ := streamTestClient(t, func() io.ReadCloser { return io.NopCloser(strings.NewReader(frames)) })
++	text := ""
++	response, err := client.GenerateContentStream(context.Background(), "Hello", func(delta string) bool { text += delta; return true })
++	if err != nil || text != "Look https://example.test" || response.Text != text {
++		t.Fatalf("response=%+v err=%v text=%q", response, err, text)
++	}
++}
++
++func TestGenerateContentStreamKeepsFileOnlyUpdatesAlongsideFieldText(t *testing.T) {
++	const imageURL = "https://lh3.googleusercontent.com/generated-image=w1024-h1024"
++	imageFrame := []interface{}{nil, "conversation-id", nil, nil, []interface{}{
++		[]interface{}{"response-id", []interface{}{nil, []interface{}{imageURL}}},
++	}}
++	frames := wireStream(t, thinkingTextFrame("Hello"), imageFrame, thinkingTextFrame("Hello world")) + "\n" + frameEnd + "\n"
++	client, _ := streamTestClient(t, func() io.ReadCloser { return io.NopCloser(strings.NewReader(frames)) })
++	text := ""
++	response, err := client.GenerateContentStream(context.Background(), "Hello", func(delta string) bool { text += delta; return true })
++	if err != nil || text != "Hello world" || response.Text != text || len(response.Images) != 1 {
++		t.Fatalf("response=%+v err=%v text=%q", response, err, text)
++	}
++}
+diff --git a/internal/modules/providers/provider_interface.go b/internal/modules/providers/provider_interface.go
+index 4632949..d1f69e4 100644
+--- a/internal/modules/providers/provider_interface.go
++++ b/internal/modules/providers/provider_interface.go
+@@ -119,6 +119,7 @@ type GenerateConfig struct {
+ 	Video                   *VideoConfig
+ 	Canvas                  bool
+ 	Music                   *MusicConfig
++	StreamTextTransform     func(string) string `json:"-"`
+ }
+ 
+ // InputFile is an in-memory file to upload with a generation request.
+@@ -151,6 +152,13 @@ func WithThinkingLevel(level string) GenerateOption {
+ 	}
+ }
+ 
++// WithStreamTextTransform projects cumulative assistant snapshots before they
++// enter the stream. Returning an empty string keeps an incomplete tool envelope
++// private, so it does not disable retries until visible text has been delivered.
++func WithStreamTextTransform(transform func(string) string) GenerateOption {
++	return func(c *GenerateConfig) { c.StreamTextTransform = transform }
++}
++
+ // WithFiles adds files to the request
+ func WithFiles(files []string) GenerateOption {
+ 	return func(c *GenerateConfig) {
+diff --git a/internal/modules/gemini/gemini_stream_test.go b/internal/modules/gemini/gemini_stream_test.go
+new file mode 100644
+index 0000000..26e445c
+--- /dev/null
++++ b/internal/modules/gemini/gemini_stream_test.go
+@@ -0,0 +1,257 @@
++package gemini
++
++import (
++	"context"
++	"errors"
++	"strings"
++	"testing"
++
++	"gemini-web-to-api/internal/modules/gemini/dto"
++	"gemini-web-to-api/internal/modules/providers"
++
++	"go.uber.org/zap"
++)
++
++func projectStreamTestText(t *testing.T, onText func(string) bool, snapshots []string, options []providers.GenerateOption) {
++	t.Helper()
++	config := &providers.GenerateConfig{}
++	for _, option := range options {
++		option(config)
++	}
++	if config.StreamTextTransform == nil {
++		t.Fatal("tool text projection was not requested")
++	}
++	emitted := ""
++	for _, snapshot := range snapshots {
++		text := config.StreamTextTransform(snapshot)
++		if text == "" {
++			continue
++		}
++		if !strings.HasPrefix(text, emitted) {
++			t.Fatal("projected text was revised")
++		}
++		onText(text[len(emitted):])
++		emitted = text
++	}
++}
++
++func TestGenerateContentStreamForwardsTextBeforeProviderFinishes(t *testing.T) {
++	finished := false
++	service := &GeminiService{log: zap.NewNop(), generateStream: func(ctx context.Context, prompt string, onText func(string) bool, options ...providers.GenerateOption) (*providers.Response, error) {
++		if prompt != "Hello" {
++			t.Fatalf("prompt = %q", prompt)
++		}
++		config := &providers.GenerateConfig{}
++		for _, opt := range options {
++			opt(config)
++		}
++		if config.Model != "gemini-flash" {
++			t.Fatalf("model = %q", config.Model)
++		}
++		onText("Hel")
++		onText("lo")
++		finished = true
++		return &providers.Response{Text: "Hello", ReasoningText: "Thinking summary", Usage: &providers.UsageMetadata{PromptTokens: 3, CompletionTokens: 2, TotalTokens: 5}, Images: []providers.Image{{URL: "https://example.test/image", MimeType: "image/png"}}}, nil
++	}}
++	req := dto.GeminiGenerateRequest{Contents: []dto.Content{{Role: "user", Parts: []dto.Part{{Text: "Hello"}}}}}
++	var chunks []dto.GeminiGenerateResponse
++	err := service.GenerateContentStream(context.Background(), "gemini-flash", req, func(chunk dto.GeminiGenerateResponse) bool {
++		if len(chunks) == 0 && finished {
++			t.Fatal("first text waited for completed generation")
++		}
++		chunks = append(chunks, chunk)
++		return true
++	})
++	if err != nil {
++		t.Fatal(err)
++	}
++	text, thought := "", ""
++	for _, chunk := range chunks {
++		for _, candidate := range chunk.Candidates {
++			for _, part := range candidate.Content.Parts {
++				if part.Thought {
++					thought += part.Text
++				} else {
++					text += part.Text
++				}
++			}
++		}
++	}
++	last := chunks[len(chunks)-1]
++	if text != "Hello" || thought != "Thinking summary" || last.Candidates[0].FinishReason != "STOP" || last.UsageMetadata.TotalTokenCount != 5 || len(last.Candidates[0].Content.Parts) != 1 || last.Candidates[0].Content.Parts[0].FileData == nil {
++		t.Fatalf("text=%q thought=%q final=%+v", text, thought, last)
++	}
++}
++
++func TestGenerateContentStreamDecodesOrdinaryAnswerWithTools(t *testing.T) {
++	finished := false
++	service := &GeminiService{log: zap.NewNop(), generateStream: func(ctx context.Context, prompt string, onText func(string) bool, options ...providers.GenerateOption) (*providers.Response, error) {
++		if !strings.Contains(prompt, "Available tools") {
++			t.Fatal("tool bridge prompt missing")
++		}
++		projectStreamTestText(t, onText, []string{`{"status":"text","content":"你好`, `{"status":"text","content":"你好，不能直接查询额度。"}`}, options)
++		finished = true
++		return &providers.Response{Text: `{"status":"text","content":"你好，不能直接查询额度。"}`}, nil
++	}}
++	req := decodeGenerateRequest(t, `{"contents":[{"parts":[{"text":"你能查到当前额度还有多少吗"}]}],`+weatherTools+`}`)
++	text := ""
++	err := service.GenerateContentStream(context.Background(), "gemini-flash", req, func(chunk dto.GeminiGenerateResponse) bool {
++		for _, candidate := range chunk.Candidates {
++			for _, part := range candidate.Content.Parts {
++				if text == "" && part.Text != "" && finished {
++					t.Fatal("ordinary tool-enabled answer waited until completion")
++				}
++				text += part.Text
++			}
++		}
++		return true
++	})
++	if err != nil || text != "你好，不能直接查询额度。" {
++		t.Fatalf("err=%v text=%q", err, text)
++	}
++}
++
++func TestGenerateContentStreamBuffersAndValidatesToolCalls(t *testing.T) {
++	for _, name := range []string{"get_weather", "get_time", "delete_files"} {
++		t.Run(name, func(t *testing.T) {
++			reply := `{"status":"call","tool_calls":[{"name":"` + name + `","arguments":{"city":"Hanoi"}}]}`
++			finished := false
++			service := &GeminiService{log: zap.NewNop(), generateStream: func(_ context.Context, _ string, onText func(string) bool, options ...providers.GenerateOption) (*providers.Response, error) {
++				projectStreamTestText(t, onText, []string{reply[:20], reply}, options)
++				finished = true
++				return &providers.Response{Text: reply}, nil
++			}}
++			req := decodeGenerateRequest(t, `{"contents":[{"parts":[{"text":"Weather?"}]}],`+weatherTools+`,"toolConfig":{"functionCallingConfig":{"allowedFunctionNames":["get_weather"]}}}`)
++			calls := 0
++			err := service.GenerateContentStream(context.Background(), "gemini-flash", req, func(chunk dto.GeminiGenerateResponse) bool {
++				if !finished {
++					t.Fatal("tool JSON leaked before final validation")
++				}
++				for _, candidate := range chunk.Candidates {
++					for _, part := range candidate.Content.Parts {
++						if part.Text != "" {
++							t.Fatalf("raw tool JSON leaked: %q", part.Text)
++						}
++						if part.FunctionCall != nil {
++							calls++
++							if part.FunctionCall.Name != "get_weather" {
++								t.Fatal("undeclared/disallowed tool leaked")
++							}
++						}
++					}
++				}
++				return true
++			})
++			want := 0
++			if name == "get_weather" {
++				want = 1
++			}
++			if err != nil || calls != want {
++				t.Fatalf("err=%v calls=%d want=%d", err, calls, want)
++			}
++		})
++	}
++}
++
++func TestGenerateContentStreamReturnsPartialErrorWithoutSTOP(t *testing.T) {
++	upstreamErr := errors.New("upstream interrupted")
++	service := &GeminiService{log: zap.NewNop(), generateStream: func(_ context.Context, _ string, onText func(string) bool, _ ...providers.GenerateOption) (*providers.Response, error) {
++		onText("Hello")
++		return nil, upstreamErr
++	}}
++	req := dto.GeminiGenerateRequest{Contents: []dto.Content{{Parts: []dto.Part{{Text: "Hello"}}}}}
++	text := ""
++	err := service.GenerateContentStream(context.Background(), "gemini-flash", req, func(chunk dto.GeminiGenerateResponse) bool {
++		for _, candidate := range chunk.Candidates {
++			if candidate.FinishReason != "" {
++				t.Fatal("partial error was reported as STOP")
++			}
++			for _, part := range candidate.Content.Parts {
++				text += part.Text
++			}
++		}
++		return true
++	})
++	if !errors.Is(err, upstreamErr) || text != "Hello" {
++		t.Fatalf("err=%v text=%q", err, text)
++	}
++}
++
++func TestGenerateContentStreamHonorsConsumerStop(t *testing.T) {
++	service := &GeminiService{log: zap.NewNop(), generateStream: func(ctx context.Context, _ string, onText func(string) bool, _ ...providers.GenerateOption) (*providers.Response, error) {
++		if onText("Hello") {
++			t.Fatal("consumer stop not forwarded")
++		}
++		if ctx.Err() == nil {
++			t.Fatal("upstream context was not canceled")
++		}
++		return nil, ctx.Err()
++	}}
++	req := dto.GeminiGenerateRequest{Contents: []dto.Content{{Parts: []dto.Part{{Text: "Hello"}}}}}
++	chunks := 0
++	err := service.GenerateContentStream(context.Background(), "gemini-flash", req, func(dto.GeminiGenerateResponse) bool { chunks++; return false })
++	if err != nil || chunks != 1 {
++		t.Fatalf("err=%v chunks=%d", err, chunks)
++	}
++}
++
++func TestGenerateContentStreamRejectsMalformedBridgeInsteadOfLeakingJSON(t *testing.T) {
++	service := &GeminiService{log: zap.NewNop(), generateStream: func(_ context.Context, _ string, _ func(string) bool, _ ...providers.GenerateOption) (*providers.Response, error) {
++		return &providers.Response{Text: `{"status":"call","tool_calls":[`}, nil
++	}}
++	req := decodeGenerateRequest(t, `{"contents":[{"parts":[{"text":"Weather?"}]}],`+weatherTools+`}`)
++	chunks := 0
++	err := service.GenerateContentStream(context.Background(), "gemini-flash", req, func(dto.GeminiGenerateResponse) bool { chunks++; return true })
++	if err == nil || chunks != 0 {
++		t.Fatalf("err=%v chunks=%d", err, chunks)
++	}
++}
++
++func TestGenerateContentStreamToolTextKeepsIncompleteEscapesPrivate(t *testing.T) {
++	const final = `{"status":"text","content":"hello\n\"你好\" \ud83d\ude00"}`
++	service := &GeminiService{log: zap.NewNop(), generateStream: func(_ context.Context, _ string, onText func(string) bool, options ...providers.GenerateOption) (*providers.Response, error) {
++		projectStreamTestText(t, onText, []string{
++			`{"status":"text","content":"hello\`,
++			`{"status":"text","content":"hello\n\"你`,
++			`{"status":"text","content":"hello\n\"你好\" \ud83d`,
++			`{"status":"text","content":"hello\n\"你好\" \ud83d\ude`,
++			final,
++		}, options)
++		return &providers.Response{Text: final}, nil
++	}}
++	req := decodeGenerateRequest(t, `{"contents":[{"parts":[{"text":"Hello"}]}],`+weatherTools+`}`)
++	text := ""
++	err := service.GenerateContentStream(context.Background(), "gemini-flash", req, func(chunk dto.GeminiGenerateResponse) bool {
++		for _, candidate := range chunk.Candidates {
++			for _, part := range candidate.Content.Parts {
++				text += part.Text
++			}
++		}
++		return true
++	})
++	if err != nil || text != "hello\n\"你好\" 😀" {
++		t.Fatalf("err=%v text=%q", err, text)
++	}
++}
++
++func TestToolBridgeTextPrefixHandlesPartialEscapes(t *testing.T) {
++	for _, test := range []struct{ raw, want string }{
++		{`{"status":"text","content":"hello`, "hello"},
++		{`{"status":"text","content":"hello\`, "hello"},
++		{`{"status":"text","content":"hello\nworld\"`, "hello\nworld\""},
++		{"{\"status\":\"text\",\"content\":\"hello\nworld", "hello"},
++		{`{"status":"text","content":"hello\u4f`, "hello"},
++		{`{"status":"text","content":"hello\u4f60`, "hello你"},
++		{`{"status":"text","content":"hello\ud83d`, "hello"},
++		{`{"status":"text","content":"hello\ud83d\ude00`, "hello😀"},
++		{`{"status":"call","content":"hidden`, ""},
++		{`{"content":"ambiguous`, ""},
++		{`{"status":"text","tool_calls":[],"content":"ambiguous`, ""},
++		{`{"status":"text","status":"call","content":"hidden`, ""},
++		{`plain reply`, ""},
++	} {
++		if got := toolBridgeTextPrefix(test.raw); got != test.want {
++			t.Errorf("prefix(%q)=%q want=%q", test.raw, got, test.want)
++		}
++	}
++}

@@ -1,0 +1,2207 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gemini Direct</title>
+    <!-- NATIVE_STYLE -->
+    <style>
+      #composer{padding:4px;max-width:calc(max(30vw,var(--max-conversation-width)) + 10px)}.composer-wrap{padding-bottom:19px}#composer textarea{padding:9px 12px 7px}#composer textarea::placeholder{font-weight:500}#nativeMark{display:flex;line-height:0}.empty-state::before{height:clamp(72px,calc(32vh - 48px),264px)}
+      .app{position:relative;padding:var(--host-safe-top,0px) var(--host-safe-right,0px) var(--host-safe-bottom,0px) var(--host-safe-left,0px)}.chat{position:relative}.native-topbar{position:absolute;top:6px;right:10px;z-index:12;opacity:0;transition:opacity .15s}.native-topbar:hover,.native-topbar:focus-within,.app:has(.chat:not(.empty)) .native-topbar{opacity:1}.native-topbar button{border:0;background:transparent}.app:has(#projectPanel[hidden]) .native-topbar{right:58px}.chat:not(.empty) #transcript{padding-top:52px}
+      .spacer{flex:1}.native-toolbar-left,.native-toolbar-right,.native-task-actions{display:flex;align-items:center;gap:2px;min-width:0}.native-toolbar-right{margin-left:0}.native-pill-label{overflow:hidden;text-overflow:ellipsis}.native-project-strip .native-pill{max-width:230px}.project-explorer{opacity:0}.native-project-strip:hover .project-explorer,.project-explorer:focus-visible{opacity:1}.native-model-brand{width:14px;height:14px;flex-shrink:0;background:conic-gradient(from 30deg,#4285f4,#9b72cb,#d96570,#9b72cb,#4285f4);clip-path:polygon(50% 0,63% 35%,100% 50%,63% 65%,50% 100%,37% 65%,0 50%,37% 35%)}#voiceButton:disabled{opacity:1}
+      #status{position:absolute;left:16px;bottom:3px;margin:0;opacity:0;pointer-events:none;width:auto}#status[data-visible="true"]{opacity:1;padding:3px 8px;background:var(--card);border-radius:6px;z-index:15}#nativeMenuLayer,#nativeDialogLayer{position:relative;z-index:100}
+      .panel-title{display:flex;align-items:center;justify-content:space-between;padding:8px;font-size:14px}.panel-title button,.preview-tabs button{background:transparent;border:0;color:var(--secondary-foreground)}.drawer input,.project input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:transparent}.history-row{border-radius:8px;padding:4px}.history-row.active{background:var(--secondary)}.history-row>.title{width:100%;padding:6px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-controls{display:flex;gap:4px;opacity:0;font-size:11px}.history-row:hover .history-controls,.history-controls:focus-within{opacity:1}.history-controls button{font-size:11px;padding:3px 6px}.history-controls input{min-width:0}.history-options{display:flex;gap:8px;align-items:center;padding:8px;font-size:12px;color:var(--text-muted)}.history-options input{width:auto}
+      .project{width:min(400px,45vw);flex-shrink:0;padding:8px;overflow:auto;border-left:1px solid var(--border);background:var(--sidebar)}.project-actions{display:flex;gap:4px;padding:8px 0;flex-wrap:wrap}.project-actions button,#attachContext{background:var(--secondary);border:0;border-radius:6px;padding:5px 8px;font-size:12px}#projectInfo,#previewPath{overflow-wrap:anywhere;font-size:12px;color:var(--text-muted)}.files{max-height:240px;overflow:auto}.file{width:100%;display:block;padding:4px 8px;background:transparent;border:0;text-align:left;font-size:12px}.file:hover{background:var(--secondary)}.preview-tabs{display:flex;gap:4px;padding:8px 0}.preview-tabs button{padding:4px 8px;font-size:12px;border-radius:6px}.preview-tabs button[aria-selected="true"]{background:var(--secondary)}#preview{max-height:55vh;overflow:auto;padding:8px;border:1px solid var(--border);border-radius:8px;font:12px/1.6 Consolas,monospace;background:var(--card);white-space:pre}.diff-lines{overflow:auto;max-height:55vh;white-space:pre;font:12px/1.6 Consolas,monospace}.diff-line{display:block;min-height:1.6em}.diff-line.added{background:rgb(52 168 83/.14);color:#a3d9ad}.diff-line.removed{background:rgb(234 67 53/.14);color:#edaaa7}.diff-line.hunk{color:#7eaaff;background:rgb(66 133 244/.08)}.diff-split{display:grid;grid-template-columns:1fr 1fr;gap:4px}.diff-split pre{padding:8px;overflow:auto;font:12px/1.6 Consolas,monospace}
+      .message{overflow-wrap:anywhere;margin-bottom:12px}.message.user{white-space:pre-wrap}.message.assistant{padding:12px 4px}.assistant h1{font-size:23px}.assistant h2{font-size:20px}.assistant h3{font-size:17px}.assistant a{color:inherit;text-decoration:underline}.assistant code{font:12px/1.65 Consolas,monospace;background:var(--secondary);border-radius:4px;padding:2px 4px}.code-block{padding:0;margin:12px 0;overflow:hidden}.code-head{display:flex;justify-content:space-between;align-items:center;padding:5px 10px;font-size:11px;color:var(--text-muted)}.code-head button{border:0;background:transparent;color:inherit;padding:2px 4px;font-size:11px}.code-block pre{margin:0;padding:12px;overflow:auto;white-space:pre;font:12px/1.65 Consolas,monospace}.code-block code{padding:0;background:transparent}.markdown-table{overflow:auto;margin:12px 0}.markdown-table table{border-collapse:collapse;min-width:100%}.markdown-table th,.markdown-table td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--border)}.markdown-table th{font-weight:500;background:var(--secondary)}details{margin:6px 0;border:1px solid var(--border);border-radius:8px;padding:6px 10px}summary{cursor:pointer;font-size:12px;color:var(--secondary-foreground)}details pre{max-height:220px;overflow:auto;white-space:pre-wrap;margin:8px 0;font:12px/1.6 Consolas,monospace}.turn-status{font-size:12px;color:var(--text-muted)}
+      .attachment-chips{display:flex;gap:6px;flex-wrap:wrap;padding:4px}.attachment-chips:empty{display:none}.attachment-chip{display:flex;align-items:center;gap:4px;padding:3px 6px;border:1px solid var(--border);border-radius:7px;font-size:11px}.attachment-chip button{border:0;background:transparent;color:var(--secondary-foreground)}#attachmentPreview{max-height:180px;overflow:auto;padding:8px;white-space:pre-wrap;font-size:12px}#attachmentPreview img{max-width:100%;max-height:180px}.native-task-actions #retryTask{border:0;border-radius:6px;background:var(--secondary);font-size:11px}.native-change-list{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0}.native-change-list button{background:var(--secondary);border:0;border-radius:6px;padding:4px 8px;font-size:12px}
+      @media(max-height:504px){.empty-state::before{height:0}}@media(max-width:800px){.project{position:absolute;right:0;inset-block:0;width:min(400px,92vw);z-index:40}}
+      .history-row{display:grid;grid-template-columns:minmax(0,1fr) 28px;align-items:center;position:relative}.history-row>.title{grid-column:1;min-width:0}.history-more{grid-column:2;grid-row:1;width:28px;height:28px;border-radius:6px;padding:4px!important;opacity:0}.history-row:hover .history-more,.history-row:focus-within .history-more{opacity:1}.history-row>small{grid-column:1/-1;padding:0 8px;font-size:10px;color:var(--text-muted)}.history-controls.native-popover{right:4px;top:32px;min-width:160px;max-width:240px;display:flex;flex-direction:column;opacity:1;padding:4px!important;z-index:45}.history-controls.native-popover button{font-size:13px!important;padding:6px 8px!important;border-radius:6px}.history-date{padding:12px 8px 4px;font-size:11px;color:var(--text-muted)}.files .file{display:flex;align-items:center;gap:6px}.files .file span:not(.native-icon){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.project-empty{padding:24px 8px;font-size:13px;color:var(--text-muted)}
+      .message.user{max-width:80%;padding:8px;border:1px solid var(--card-border);background:var(--card);border-radius:12px}.message.assistant{padding:4px 0;background:transparent;line-height:1.625;font-size:14px}.native-answer-bubble{max-width:90%;background:var(--muted);padding:8px 12px;border-radius:20px;border-bottom-left-radius:0;overflow-wrap:anywhere}.native-answer-bubble p{margin:0}.native-answer-bubble p+p{margin-top:8px}.native-answer-bubble strong{font-weight:600}.native-answer-bubble .code-block{margin:8px 0;border-radius:12px;background:var(--muted)}.code-head{min-height:28px;padding:2px 8px;border-bottom:1px solid var(--border);font-size:12px}.actions button[data-native-action],.code-head button[data-native-action]{font-size:0;width:28px;height:28px;padding:4px;border:0;border-radius:6px;background:transparent}.actions button[data-native-action]::before,.code-head button[data-native-action]::before{content:attr(data-native-action);font-family:"Material Symbols Outlined";font-size:16px;line-height:1;font-feature-settings:"liga"}.code-head button[data-native-action]::before{font-size:14px}.actions{opacity:0}.message:hover .actions,.message:focus-within .actions{opacity:1}.assistant details{max-width:90%;border:0;padding:0}.assistant details summary{min-height:32px;padding:4px 8px;border-radius:8px;list-style:none;color:var(--muted-foreground)}.assistant details summary:hover{background:var(--muted)}.assistant details summary::-webkit-details-marker{display:none}.assistant details summary::before{content:"keyboard_arrow_down";display:inline-block;font-family:"Material Symbols Outlined";font-size:14px;line-height:1;vertical-align:middle;margin-right:4px;transform:rotate(-90deg)}.assistant details[open] summary::before{transform:rotate(0)}.assistant details pre{max-height:300px;padding-left:12px}
+      .native-model-brand{width:16px;height:16px;clip-path:none;background:transparent url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHBhdGggZmlsbD0iIzg2YjZlZCIgZD0iTTMgMmgxMGEyIDIgMCAwIDEgMiAydjZhMiAyIDAgMCAxLTIgMkg3bC00IDN2LTNhMiAyIDAgMCAxLTItMlY0YTIgMiAwIDAgMSAyLTJaIi8+PHBhdGggc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBkPSJNNCA1aDdNNCA4aDUiLz48L3N2Zz4=) center/contain no-repeat}#modelTrigger{padding-left:6px}.native-project-strip .native-pill{padding-left:8px!important}
+    </style>
+    <!-- NATIVE_ASSETS -->
+    <!-- NATIVE_UX -->
+    <!-- NATIVE_PREFERENCES -->
+  </head>
+  <body>
+    <main class="app">
+      <div id="workspace" class="workspace"><aside id="historyDrawer" class="drawer" hidden aria-label="Gemini 历史"><div class="panel-title">Conversations<button id="closeHistory" class="native-icon-button" type="button" aria-label="Close history" title="Close history" data-native-icon="close" ></button></div><input id="historySearch" placeholder="Search conversations" aria-label="搜索历史"/><label class="history-options"><input id="showArchived" type="checkbox"/>Show archived</label><div id="historyList"></div></aside>
+      <section id="chat" class="chat empty"><header class="native-topbar" aria-label="Conversation actions"><button id="toggleHistory" class="native-icon-button" type="button" aria-label="打开历史" title="打开历史" data-native-icon="history"></button><button id="refreshHistory" class="native-icon-button" type="button" aria-label="刷新历史" title="刷新历史" data-native-icon="refresh"></button><button id="newConversation" class="native-icon-button" type="button" aria-label="新对话" title="新对话" data-native-icon="chat_add_on"></button><button id="workspaceOverviewTab" class="native-icon-button" type="button" disabled aria-label="Toggle Overview Panel" title="Overview" aria-controls="overviewWorkspace" aria-expanded="false" data-native-icon="description"></button><button id="toggleProject" class="native-icon-button" type="button" aria-label="打开工作区" title="打开工作区" data-native-icon="code" aria-expanded="false"></button><button id="conversationMenu" class="native-icon-button" type="button" aria-label="More actions" title="More actions" data-native-icon="more"></button></header><div id="overviewWorkspace" class="native-popover workspace-overview-popover" role="region" aria-label="Overview" hidden></div><div id="transcript" class="transcript"><div id="emptyState" class="empty-state"><div id="nativeMark"></div><h1 id="greeting">Hey there, what should we build today?</h1></div><div id="messages" role="log" aria-live="polite"></div></div>
+      <div class="composer-wrap"><div id="queueList" hidden aria-label="Queued messages"></div><form id="composer" class="composer"><div class="native-project-strip"><button id="machineTrigger" class="native-pill" type="button" aria-label="Where the agent runs" ><span data-native-icon="computer"></span><span id="machineLabel" class="native-pill-label">This Computer</span><span data-native-icon="chevron_down" data-icon-size="12"></span></button><button id="projectTrigger" class="native-pill" type="button" aria-label="Select project" ><span data-native-icon="folder"></span><span id="projectLabel" class="native-pill-label">Select project</span><span data-native-icon="chevron_down" data-icon-size="12"></span></button><button id="branchTrigger" class="native-pill" type="button" aria-label="Select branch" hidden><span data-native-icon="branch"></span><span id="branchLabel" class="native-pill-label"></span><span data-native-icon="chevron_down" data-icon-size="12"></span></button><span class="spacer"></span><button id="projectExplorer" class="native-icon-button project-explorer" type="button" aria-label="Browse project files" title="Browse project files" data-native-icon="code" ></button></div><div id="nativeEditor" class="native-editor"><div id="attachments" class="attachment-chips"></div><pre id="attachmentPreview" hidden></pre><textarea id="prompt" rows="1" disabled placeholder="Ask anything, @ to mention, / for actions" aria-label="Message input"></textarea><div class="composer-footer"><div class="native-toolbar-left"><button id="addAttachment" class="native-icon-button" type="button" aria-label="附加文件" title="附加文件" data-native-icon="add" ></button><input id="fileInput" type="file" multiple hidden accept="text/*,.js,.ts,.tsx,.jsx,.py,.json,.md,.yaml,.yml,.css,.html,.sh,.go,.rs,.java,.c,.cpp,.h"/><select id="model" disabled hidden aria-label="选择 Gemini 模型"></select><button id="modelTrigger" class="native-pill" type="button" disabled aria-label="Select model"><span class="native-model-brand" aria-hidden="true"></span><span id="modelLabel" class="native-pill-label">Auto</span><span data-native-icon="chevron_down" data-icon-size="12"></span></button></div><span class="spacer"></span><div class="native-toolbar-right"><button id="contextUsage" class="native-icon-button" type="button" aria-label="Context usage" title="Context usage" data-native-icon="help" ></button><button id="permissionsTrigger" class="native-pill" type="button" aria-label="Agent permissions preset selector" disabled><span data-native-icon="shield"></span><span id="permissionsLabel" class="native-pill-label">Auto</span><span data-native-icon="chevron_down" data-icon-size="12"></span></button><button id="dictationButton" class="native-icon-button native-voice" type="button" aria-label="Record voice memo" title="Record voice memo" data-native-icon="mic" ></button><button id="voiceButton" class="native-send native-voice" type="button" aria-label="Start Voice mode" title="Start Voice mode" data-native-icon="voice" ></button><button id="cancelEdit" type="button" hidden>取消编辑</button><div id="taskPanel" class="native-task-actions" hidden><button id="retryTask" type="button" disabled>重试查询状态</button><button id="stopTask" class="native-send" type="button" aria-label="停止任务" title="停止任务" data-native-icon="stop" disabled></button></div><button id="send" class="native-send" type="submit" disabled hidden aria-label="发送" data-native-icon="send"></button></div></div></div></form></div><p id="status" class="status" role="status" aria-live="polite">正在连接宿主…</p></section>
+      <aside id="projectPanel" class="project" hidden aria-label="对话工作区">
+        <div id="workspaceResize" class="workspace-resize" role="separator" aria-label="Resize workspace" aria-orientation="vertical" tabindex="0"></div>
+        <div class="workspace-strip">
+          <div class="workspace-tabs" role="tablist" aria-label="Open workspace tabs">
+            <div id="workspaceFilesGroup" class="workspace-tab" hidden><button id="workspaceFilesTab" role="tab" aria-controls="filesWorkspace" aria-selected="false" tabindex="-1" type="button" hidden><span data-native-icon="folder"></span><span class="workspace-tab-label">Files</span></button><button id="workspaceFilesClose" class="native-icon-button workspace-tab-close" type="button" aria-label="Close Files tab" title="Close tab" data-native-icon="close"></button></div>
+            <div id="workspaceReviewGroup" class="workspace-tab" hidden><button id="workspaceReviewTab" role="tab" aria-controls="reviewWorkspace" aria-selected="false" tabindex="-1" type="button" hidden><span data-native-icon="difference"></span><span class="workspace-tab-label">Review</span></button><button id="workspaceReviewClose" class="native-icon-button workspace-tab-close" type="button" aria-label="Close Review tab" title="Close tab" data-native-icon="close"></button></div>
+            <div id="workspaceTerminalGroup" class="workspace-tab" hidden><button id="workspaceTerminalTab" role="tab" aria-controls="terminalWorkspace" aria-selected="false" tabindex="-1" type="button" hidden><span data-native-icon="terminal"></span><span class="workspace-tab-label">Terminal</span></button><button id="workspaceTerminalClose" class="native-icon-button workspace-tab-close" type="button" aria-label="Close Terminal tab" title="Close tab" data-native-icon="close"></button></div>
+            <div id="workspaceBrowserGroup" class="workspace-tab" hidden><button id="workspaceBrowserTab" role="tab" aria-controls="browserWorkspace" aria-selected="false" tabindex="-1" type="button" hidden><span data-native-icon="computer"></span><span class="workspace-tab-label">Browser</span></button><button id="browserClose" class="native-icon-button workspace-tab-close" type="button" aria-label="Close browser tab" title="Close tab" data-native-icon="close"></button></div>
+            <div id="workspacePreviewGroup" class="workspace-tab" hidden><button id="workspacePreviewTab" role="tab" aria-controls="projectDetails" aria-selected="false" tabindex="-1" type="button" hidden></button><button id="closePreview" class="native-icon-button workspace-tab-close" type="button" aria-label="Close file preview" title="Close file preview" data-native-icon="close"></button></div>
+          </div>
+          <div class="workspace-panel-actions"><button id="workspaceNewTab" class="native-icon-button" type="button" aria-label="New Tab" title="New Tab" aria-controls="workspaceLauncher" data-native-icon="add"></button><button id="hideProject" class="native-icon-button" type="button" aria-label="Hide workspace" title="Hide workspace" data-native-icon="close"></button></div>
+        </div>
+        <section id="workspaceLauncher" class="workspace-view workspace-launcher" role="region" aria-label="New Tab" hidden>
+          <div class="workspace-search"><span data-native-icon="search"></span><input id="workspaceTabSearch" type="text" aria-label="Search or enter a URL" placeholder="Search or enter a URL" autocomplete="off" spellcheck="false"/></div>
+          <div id="workspaceTabChoices" class="workspace-launcher-actions"><button id="workspaceLaunchReview" type="button"><span data-native-icon="difference"></span><span>Review</span></button><button id="workspaceLaunchFiles" type="button"><span data-native-icon="description"></span><span>Open File</span></button><button id="workspaceLaunchTerminal" type="button"><span data-native-icon="terminal"></span><span>Terminal</span></button><button id="workspaceLaunchBrowser" type="button"><span data-native-icon="computer"></span><span>Browser</span></button></div>
+        </section>
+        <section id="reviewWorkspace" class="workspace-view" role="tabpanel" aria-labelledby="workspaceReviewTab" hidden></section>
+        <section id="terminalWorkspace" class="workspace-view" role="tabpanel" aria-labelledby="workspaceTerminalTab" hidden></section>
+        <section id="browserWorkspace" class="workspace-view" role="tabpanel" aria-labelledby="workspaceBrowserTab" hidden>
+          <div class="browser-navigation">
+            <button id="browserBack" class="native-icon-button" type="button" aria-label="Back" title="Back" data-native-icon="arrow_back"></button><button id="browserForward" class="native-icon-button" type="button" aria-label="Forward" title="Forward" data-native-icon="arrow_forward"></button><button id="browserReload" class="native-icon-button" type="button" aria-label="Reload" title="Reload" data-native-icon="refresh"></button>
+            <form id="browserAddress" class="browser-address"><span data-native-icon="info"></span><input id="browserUrl" type="text" placeholder="Enter a URL (e.g. http://localhost:8080)" aria-label="Address bar" autocomplete="off" spellcheck="false"/><button id="browserOpen" class="native-icon-button" type="button" aria-label="Go" title="Go" data-native-icon="arrow_forward"></button></form>
+            <button id="browserContext" class="native-icon-button" type="button" aria-label="Add page to conversation" title="添加网页上下文" data-native-icon="chat_add_on"></button><button id="browserCapture" class="native-icon-button" type="button" aria-label="Add screenshot to conversation" title="Add screenshot to conversation" data-native-icon="photo_camera"></button><button id="browserHostOpen" class="native-icon-button" type="button" aria-label="Open in external browser" title="Open in external browser" data-native-icon="open_in_new" hidden></button>
+          </div>
+          <div id="browserPage" class="browser-page" data-state="empty"><div id="browserViewport" class="browser-viewport" role="application" aria-label="Web page" tabindex="0" hidden><img id="browserScreenshot" alt="网页画面" draggable="false" hidden/></div><div id="browserEmpty" class="browser-empty"><span data-native-icon="computer" data-icon-size="32"></span><p id="browserStatus" role="status">Enter a URL to browse</p><button id="browserRetry" type="button" hidden>Try again</button></div><textarea id="browserPageInput" class="browser-page-input" aria-label="Page keyboard input" tabindex="-1" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="8000"></textarea></div>
+        </section>
+        <section id="filesWorkspace" class="workspace-view" role="tabpanel" aria-labelledby="workspaceFilesTab" hidden>
+          <div class="workspace-file-tools"><span class="workspace-label">Files</span><button id="refreshProject" class="native-icon-button" type="button" aria-label="Refresh files" title="Refresh files" data-native-icon="refresh"></button></div>
+          <details id="projectFilesSection" class="workspace-group" open hidden><summary><span id="projectPanelTitle">Project</span></summary><p id="projectInfo"></p><div id="files" class="files" aria-label="项目文件"></div></details>
+          <details class="workspace-group" open><summary>Conversation files</summary><div id="sessionFiles" class="files" aria-label="对话文件"></div></details>
+          <div id="projectLegacySetup" hidden><input id="projectPath" disabled placeholder="D:\github\project 或 /home/…" aria-label="项目路径"/><div class="project-actions"><button id="openProject" disabled>打开项目</button><button id="pickProject" disabled>浏览文件夹</button><button id="closeProject" disabled>关闭项目</button></div></div>
+        </section>
+        <section id="projectDetails" class="workspace-view" role="tabpanel" aria-labelledby="workspacePreviewTab" hidden>
+          <div class="workspace-preview-header"><p id="previewPath"></p></div><p id="sessionFileSource" class="workspace-label"></p>
+          <div class="preview-tabs"><button id="previewFileTab" type="button" aria-selected="true">File</button><button id="previewDiffTab" type="button" hidden>Changes</button><button id="diffUnified" type="button" hidden>Unified</button><button id="diffSplit" type="button" hidden>Split</button></div>
+          <img id="workspaceImage" hidden alt="附件预览"/><pre id="preview" tabindex="0" aria-label="文件预览">选择文件查看内容</pre><div id="diffViewer" class="native-diff" hidden aria-label="File changes"></div><div class="workspace-preview-actions"><button id="copyPreview" class="native-icon-button" type="button" aria-label="Copy file content" title="Copy file content" data-native-icon="copy"></button><button id="attachContext" disabled>添加文件上下文</button></div>
+        </section>
+      </aside></div><div id="nativeMenuLayer"></div><div id="nativeDialogLayer"></div></main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const model = $("model"),
+        prompt = $("prompt"),
+        send = $("send"),
+        status = $("status"),
+        messages = $("messages");
+      const pending = new Map(),
+        conversations = new Map(),
+        drafts = new Map(),
+        messageNodes = new Map(),
+        expandedSteps = new Map();
+      const capabilities = {};
+      const workspaceTabs = [["files","workspaceFilesTab","filesWorkspace"],["review","workspaceReviewTab","reviewWorkspace"],["terminal","workspaceTerminalTab","terminalWorkspace"],["browser","workspaceBrowserTab","browserWorkspace"],["preview","workspacePreviewTab","projectDetails"]];
+      const workspaceElement = $("workspace"), workspaceLayouts = new Map(), browserClosing = new Set();
+      let hostCapabilities = {}, workspaceTab = "launcher", workspaceOwner = "", browserSnapshot = null, browserBusy = false, browserRequest = 0, browserRefreshPending = "", workspaceDrag = null, previewRequest = 0;
+      let browserTimer = null, browserObserving = false, browserObservation = 0, browserObservationFailed = false, browserAddressDirty = false, browserComposing = false;
+      const browserInputs = [], browserKeys = new Set(["Enter","Tab","Backspace","Delete","Escape","ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End","PageUp","PageDown"]);
+      const textFileTypes =
+        "text/*,.js,.ts,.tsx,.jsx,.py,.json,.md,.yaml,.yml,.css,.html,.sh,.go,.rs,.java,.c,.cpp,.h";
+      const imageUnavailable =
+        "当前网页账号图片上传不可用，请添加文本或代码文件。";
+      let nextId = 1,
+        ready = false,
+        mutating = false,
+        selected = null,
+        records = [],
+        job = null,
+        remoteOwner = null,
+        pollTimer = null,
+        hostContext = {},
+        selectionVersion = 0;
+      let attachments = [],
+        editing = "",
+        previewFile = null;
+      let nativeController = null, modelCatalog = [], seasonalCleanup = null;
+      let overviewOpen = false, overviewOwner = "";
+      let pendingContinuation = "", historySearchVersion = 0, historySearchTimer = null;
+      let historyMatches = null, activeDiff = null, diffMode = "unified", openedHistoryMenu = null;
+      const nativeAssets = window.NativeNewChat || (typeof NativeNewChat !== "undefined" ? NativeNewChat : null);
+      function icon(name, size = 16) {
+        return nativeAssets?.iconElement ? nativeAssets.iconElement(name, size, document) : node("span", { history: "☰", send: "↑", stop: "■", close: "×", add: "+", chevron_down: "⌄" }[name] || "", "native-icon");
+      }
+      function staticIcons() {
+        for (const item of document.querySelectorAll?.("[data-native-icon]") || []) item.replaceChildren(icon(item.dataset.nativeIcon, Number(item.dataset.iconSize || 16)));
+        if (nativeAssets?.mark) $("nativeMark").innerHTML = nativeAssets.mark();
+      }
+      function sizePrompt() {
+        if (typeof prompt.scrollHeight === "number") { prompt.style.height = "0px"; prompt.style.height = Math.max(40, Math.min(300, prompt.scrollHeight)) + "px"; }
+      }
+      function decorate() {
+        if (!window.requestAnimationFrame || !nativeAssets?.seasonal) return;
+        window.requestAnimationFrame(() => { seasonalCleanup?.(); try { seasonalCleanup = nativeAssets.seasonal($("composer"), $("nativeEditor")); } catch (_) { seasonalCleanup = null; } });
+      }
+      function post(message) {
+        window.parent.postMessage(message, "*");
+      }
+      function request(method, params, timeoutMs = 30000) {
+        const id = nextId++;
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            pending.delete(id);
+            reject(new Error("请求超时，可重试状态查询或重新打开应用。"));
+          }, timeoutMs);
+          pending.set(id, { resolve, reject, timer });
+          post({ jsonrpc: "2.0", id, method, params });
+        });
+      }
+      function applyContext(context) {
+        hostContext = {
+          ...hostContext,
+          ...context,
+          styles: {
+            ...hostContext.styles,
+            ...context.styles,
+            variables: {
+              ...hostContext.styles?.variables,
+              ...context.styles?.variables,
+            },
+          },
+        };
+        if (["dark", "light"].includes(hostContext.theme))
+          document.documentElement.dataset.theme = hostContext.theme;
+        for (const [k, v] of Object.entries(hostContext.styles.variables)) {
+          if (/^--[a-zA-Z][a-zA-Z0-9-]*$/.test(k) && typeof v === "string")
+            document.documentElement.style.setProperty(k, v);
+        }
+        for (const edge of ["top","right","bottom","left"]) {
+          const value = context.safeAreaInsets?.[edge];
+          if (Number.isFinite(value) && value >= 0 && value <= 500) document.documentElement.style.setProperty("--host-safe-" + edge, value + "px");
+        }
+      }
+      function objectResult(result) {
+        const text = (result?.content || [])
+          .filter((x) => x.type === "text")
+          .map((x) => x.text)
+          .join("\n");
+        if (result?.isError) throw new Error(text || "工具调用失败");
+        const value = result?.structuredContent || JSON.parse(text);
+        if (!value || typeof value !== "object" || Array.isArray(value))
+          throw new Error("工具返回了无效数据");
+        return value;
+      }
+      async function tool(name, args) {
+        return objectResult(
+          await request(
+            "tools/call",
+            { name, arguments: args },
+            name === "gemini_project_pick" ? 190000 : name === "gemini_browser" ? 45000 : 30000,
+          ),
+        );
+      }
+      function controls() {
+        const blocked = !ready || mutating || !!pendingContinuation || browserBusy;
+        const images = imagesAllowed();
+        $("fileInput").accept =
+          textFileTypes + (images ? ",image/png,image/jpeg,image/webp" : "");
+        $("addAttachment").title = images
+          ? "附加文本或图片"
+          : "附加文本或代码文件";
+        prompt.disabled = !ready;
+        const question = !!prompt.value.trim(), ownsJob = !!job && job.conversationId === selected?.id;
+        const canQueue = ownsJob && !!job.id && question && !editing && !job.recovery;
+        send.disabled = blocked || !modelCatalog.length || (!!job && !canQueue) || !!remoteOwner || !selected || !!selected.read_only;
+        send.hidden = !question;
+        send.setAttribute("aria-label", canQueue ? "加入队列" : "发送");
+        $("voiceButton").hidden = question || !!job;
+        $("stopTask").hidden = !job || (question && !job.recovery);
+        $("modelTrigger").disabled = $("permissionsTrigger").disabled = blocked || !!job || !!remoteOwner || !!selected?.read_only;
+        $("projectTrigger").disabled = blocked || !!job || !!remoteOwner || !!selected?.read_only;
+        $("modelLabel").textContent = modelCatalog.find((x) => x.id === selected?.model)?.display_name || (selected?.model === "gemini-auto" ? "Auto" : selected?.model) || "Auto";
+        $("permissionsLabel").textContent = { auto: "Auto", "accept-edits": "Edit files", plan: "Plan" }[selected?.mode || "auto"] || "Auto";
+        $("permissionsTrigger").setAttribute("aria-label", "Agent permissions preset selector, current: " + $("permissionsLabel").textContent);
+        $("projectLabel").textContent = selected?.project?.name || "Select project";
+        $("projectTrigger").setAttribute("aria-label", "Select project, current: " + $("projectLabel").textContent);
+        $("branchLabel").textContent = selected?.project?.branch || "";
+        $("refreshProject").disabled = blocked || !selected?.project;
+        $("contextUsage").hidden = !selected?.turns.length;
+        $("emptyState").hidden = !!selected?.turns.length;
+        model.disabled =
+          blocked || !modelCatalog.length || !!job || !!remoteOwner || !!selected?.read_only;
+        $("newConversation").disabled = blocked;
+        $("refreshHistory").disabled = !ready;
+        $("projectPath").disabled =
+          $("openProject").disabled =
+          $("pickProject").disabled =
+            blocked || !!job || !!remoteOwner || !!selected?.read_only;
+        $("closeProject").disabled =
+          blocked ||
+          !!job ||
+          !!remoteOwner ||
+          selected?.read_only ||
+          !selected?.project;
+        $("stopTask").disabled = !job || job.rpcBusy || !job.id;
+        $("retryTask").disabled = !job || job.rpcBusy || !job.recovery;
+        $("taskPanel").hidden = !job || (question && !job.recovery);
+        $("cancelEdit").hidden = !editing;
+        $("addAttachment").disabled = blocked;
+        $("attachContext").disabled = !previewFile || blocked;
+        $("copyPreview").disabled = !previewFile || !!previewFile.data;
+        $("workspaceOverviewTab").disabled = !ready || !selected;
+        workspaceControls();
+        if (overviewOpen) renderOverview();
+        syncWorkspaceView();
+        $("toggleProject").setAttribute("aria-expanded", String(!$("projectPanel").hidden));
+        nativeController?.refresh();
+      }
+      function node(tag, text, className) {
+        const e = document.createElement(tag);
+        if (text !== undefined) e.textContent = String(text);
+        if (className) e.className = className;
+        return e;
+      }
+      function action(label, fn) {
+        const b = node("button", label);
+        b.type = "button";
+        const glyph = { "复制回答": "content_copy", "复制代码": "content_copy", "编辑": "edit", "重新生成": "refresh", "重试": "refresh", "分支": "account_tree", "Reply": "reply" }[label];
+        if (glyph) { b.dataset.nativeAction = glyph; b.setAttribute("aria-label", label); b.title = label; }
+        b.addEventListener("click", fn);
+        return b;
+      }
+      function fail(e) {
+        status.dataset.visible = "true";
+        status.textContent = e.message || String(e);
+        controls();
+      }
+      function saveDraft() {
+        if (selected)
+          drafts.set(selected.id, {
+            text: prompt.value,
+            attachments: attachments.slice(),
+            editing,
+          });
+      }
+      function restoreDraft() {
+        const d = drafts.get(selected.id) || {};
+        prompt.value = d.text || "";
+        attachments = (d.attachments || []).slice();
+        editing = d.editing || "";
+        renderAttachments();
+      }
+      function remember(c) {
+        if (!c || typeof c.id !== "string" || !Array.isArray(c.turns))
+          throw new Error("历史返回了无效对话");
+        c.turns = c.turns || [];
+        const active =
+          job?.conversationId === c.id
+            ? conversations.get(c.id)?.turns.find((t) => t.id === job.turnId)
+            : null;
+        if (active) {
+          const index = c.turns.findIndex((t) => t.id === active.id);
+          if (index >= 0) c.turns[index] = active;
+          else c.turns.push(active);
+        }
+        for (const t of c.turns) {
+          t.events = Array.isArray(t.events) ? t.events : [];
+          t.attachments = Array.isArray(t.attachments) ? t.attachments : [];
+          t.answer = typeof t.answer === "string" ? t.answer : "";
+        }
+        c.queued_messages = Array.isArray(c.queued_messages) ? c.queued_messages : [];
+        conversations.set(c.id, c);
+        const old = records.find((x) => x.id === c.id);
+        if (old)
+          Object.assign(old, {
+            title: c.title,
+            model: c.model,
+            status: c.active_task_id ? "running" : "idle", project_path: c.project_path, project: c.project, mode: c.mode, effort: c.effort, archived: c.archived,
+          });
+        else
+          records.unshift({
+            id: c.id,
+            title: c.title,
+            model: c.model,
+            status: c.active_task_id ? "running" : "idle", project_path: c.project_path, project: c.project, mode: c.mode, effort: c.effort, archived: c.archived,
+          });
+        return c;
+      }
+      function renderHistory() {
+        const q = $("historySearch").value.trim().toLowerCase();
+        $("historyList").replaceChildren();
+        for (const r of records.filter((r) => (!r.archived || $("showArchived").checked) && (historyMatches?.query === q ? historyMatches.ids.has(r.id) : String((r.title || "") + " " + (r.preview || "")).toLowerCase().includes(q)))) {
+          const row = node(
+            "div",
+            undefined,
+            "history-row" + (selected?.id === r.id ? " active" : ""),
+          );
+          const title = action(String(r.title || "新对话"), () =>
+            selectConversation(r.id),
+          );
+          title.className = "title";
+          row.appendChild(title);
+          if (job?.conversationId === r.id)
+            row.appendChild(node("small", "生成中…"));
+          else if (remoteOwner?.conversationId === r.id)
+            row.appendChild(node("small", "正在其他窗口运行"));
+          const bar = node("div", undefined, "history-controls");
+          bar.appendChild(
+            action("重命名", () => {
+              bar.replaceChildren();
+              const input = node("input");
+              input.value = r.title || "";
+              input.setAttribute("aria-label", "对话标题");
+              bar.appendChild(input);
+              bar.appendChild(
+                action("保存", async () => {
+                  const title = input.value.trim();
+                  if (!title) return;
+                  try {
+                    await tool("gemini_history", {
+                      action: "rename",
+                      conversation_id: r.id,
+                      title,
+                    });
+                    r.title = title;
+                    if (selected?.id === r.id) selected.title = r.title;
+                    renderHistory();
+                  } catch (e) {
+                    fail(e);
+                  }
+                }),
+              );
+              bar.appendChild(action("取消", renderHistory));
+              input.focus();
+            }),
+          );
+          bar.appendChild(
+            action("删除", () => {
+              bar.replaceChildren(node("span", "删除此对话？"));
+              bar.appendChild(
+                action("确认删除", async () => {
+                  if (remoteOwner?.conversationId === r.id) return;
+                  try {
+                    await tool("gemini_history", {
+                      action: "delete",
+                      conversation_id: r.id,
+                    });
+                    records = records.filter((x) => x.id !== r.id);
+                    conversations.delete(r.id);
+                    drafts.delete(r.id);
+                    if (selected?.id === r.id) await createConversation();
+                    else renderHistory();
+                  } catch (e) {
+                    fail(e);
+                  }
+                }),
+              );
+              bar.appendChild(action("取消", renderHistory));
+            }),
+          );
+          bar.className += " native-popover"; bar.hidden = true;
+          const more = action("", () => {
+            if (openedHistoryMenu && openedHistoryMenu !== bar) openedHistoryMenu.hidden = true;
+            bar.hidden = !bar.hidden; openedHistoryMenu = bar.hidden ? null : bar;
+          });
+          more.className = "history-more"; more.setAttribute("aria-label", "More actions for " + String(r.title || "conversation")); more.appendChild(icon("more", 16));
+          row.appendChild(more); row.appendChild(bar);
+          $("historyList").appendChild(row);
+        }
+      }
+      async function selectConversation(id) {
+        saveDraft();
+        const version = ++selectionVersion;
+        try {
+          const c = remember(
+            await tool("gemini_history", {
+              action: "get",
+              conversation_id: id,
+            }),
+          );
+          if (version !== selectionVersion) return;
+          selected = c;
+          model.value = c.model || model.value;
+          restoreDraft();
+          renderProject();
+          renderConversation();
+          renderHistory();
+          if (c.read_only) {
+            remoteOwner = {
+              conversationId: c.id,
+              taskId: c.active_owner?.task_id || c.active_task_id,
+              message:
+                c.owner_message || "任务正在其他窗口运行，请刷新历史查看状态",
+            };
+            status.textContent = remoteOwner.message;
+          } else if (remoteOwner?.conversationId === c.id) remoteOwner = null;
+          if (c.active_task_id && !c.read_only && !job) {
+            const turn =
+              c.turns.find((t) => t.task_id === c.active_task_id) ||
+              c.turns.at(-1);
+            job = {
+              id: c.active_task_id,
+              conversationId: c.id,
+              turnId: turn?.id,
+              cursor: "0",
+              seen: Math.max(
+                0,
+                ...(turn?.events || []).map((e) =>
+                  Number.isSafeInteger(e.sequence) ? e.sequence : 0,
+                ),
+              ),
+              rpcBusy: false,
+              recovery: false,
+            };
+            schedulePoll();
+          }
+          if (remoteOwner) status.textContent = remoteOwner.message;
+          renderHistory();
+          controls();
+          if (workspaceTab === "browser" && !$("projectPanel").hidden) restoreBrowser();
+        } catch (e) {
+          fail(e);
+        }
+      }
+      async function refreshModels() {
+        const data = await tool("gemini_models", { account: "account1" });
+        const list = Array.isArray(data.data) ? data.data.filter((x) => typeof x.id === "string" && x.id) : [];
+        if (!list.length) throw new Error("暂未获取到Gemini模型。首次启动请稍后刷新；若持续失败，请更新Gemini网页登录。");
+        modelCatalog = list;
+        model.replaceChildren();
+        for (const x of list) {
+          const option = node("option", x.display_name || x.id); option.value = x.id; model.appendChild(option);
+        }
+        const currentModel = selected?.model || model.value;
+        model.value = list.some((x) => x.id === currentModel) ? currentModel : list.some((x) => x.id === "gemini-auto") ? "gemini-auto" : list[0].id;
+      }
+      async function refreshRecords() {
+        const value = await tool("gemini_history", { action: "list" });
+        Object.assign(capabilities, value.capabilities || {});
+        if (!Array.isArray(value.conversations))
+          throw new Error("历史返回了无效列表");
+        records = value.conversations;
+        for (const record of records) {
+          const saved = conversations.get(record.id);
+          if (saved) saved.title = record.title;
+        }
+        renderHistory();
+        controls();
+      }
+      async function refreshHistory() {
+        saveDraft();
+        const ownerId = remoteOwner?.conversationId,
+          version = selectionVersion;
+        try {
+          let modelError = null;
+          if (!modelCatalog.length) {
+            try { await refreshModels(); } catch (e) { modelError = e; }
+          }
+          await refreshRecords();
+          if (ownerId && ownerId !== selected?.id) {
+            const owner = remember(
+              await tool("gemini_history", {
+                action: "get",
+                conversation_id: ownerId,
+              }),
+            );
+            if (!owner.read_only && remoteOwner?.conversationId === ownerId)
+              remoteOwner = null;
+          }
+          if (version !== selectionVersion) return;
+          if (selected) await selectConversation(selected.id);
+          status.textContent = modelError?.message || remoteOwner?.message || "历史已刷新";
+          if (modelError) status.dataset.visible = "true";
+        } catch (e) {
+          fail(e);
+        } finally {
+          controls();
+        }
+      }
+      async function createConversation(data) {
+        if (!ready || mutating) return;
+        saveDraft();
+        mutating = true;
+        controls();
+        const version = ++selectionVersion;
+        try {
+          const c = remember(
+            await tool("gemini_history", {
+              action: "create",
+              data: JSON.stringify(
+                { model: model.value, account: "account1", mode: "auto", effort: "medium", ...(selected?.project_path ? { project_path: selected.project_path } : {}), ...(data || {}) },
+              ),
+            }),
+          );
+          if (version !== selectionVersion) return;
+          selected = c;
+          restoreDraft();
+          renderProject();
+          renderConversation();
+          renderHistory();
+          status.textContent = remoteOwner?.message || "已开始新对话";
+          prompt.focus();
+        } catch (e) {
+          fail(e);
+        } finally {
+          mutating = false;
+          controls();
+        }
+      }
+      async function copy(text) {
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            status.textContent = "已复制";
+            return;
+          }
+          throw new Error("clipboard unavailable");
+        } catch (e) {
+          const area = node("textarea");
+          area.value = text;
+          document.body.appendChild(area);
+          area.select?.();
+          const ok = document.execCommand?.("copy");
+          area.remove();
+          status.textContent = ok ? "已复制" : "无法复制，请选中文本复制";
+        }
+      }
+      function citationPath(url) {
+        if (!selected?.project) return null;
+        let value;
+        try {
+          value = decodeURIComponent(url.replace(/^file:\/\//i, ""));
+        } catch {
+          return null;
+        }
+        const p = selected.project;
+        value = value.replace(/\\/g, "/").replace(/^\/([a-z]:\/)/i, "$1");
+        if (value.split("/").includes("..") || value.includes("\0"))
+          return null;
+        const roots = [p.path, p.display_path]
+          .filter(Boolean)
+          .map((x) => x.replace(/\\/g, "/").replace(/\/$/, ""));
+        for (const root of roots) {
+          const windows = /^[a-z]:\//i.test(root);
+          if (
+            (windows ? value.toLowerCase() : value).startsWith(
+              (windows ? root.toLowerCase() : root) + "/",
+            )
+          ) {
+            const relative = value.slice(root.length + 1);
+            if (!relative.split("/").includes("..")) return relative;
+          }
+        }
+        if (
+          !value.startsWith("/") &&
+          !/^[a-z]:/i.test(value) &&
+          !value.split("/").includes("..")
+        )
+          return value;
+        return null;
+      }
+      function inline(parent, text) {
+        const re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^\s]+\))/g;
+        let start = 0,
+          m;
+        while ((m = re.exec(text))) {
+          parent.appendChild(
+            document.createTextNode(text.slice(start, m.index)),
+          );
+          const token = m[0];
+          if (token.startsWith("`"))
+            parent.appendChild(node("code", token.slice(1, -1)));
+          else if (token.startsWith("**"))
+            parent.appendChild(node("strong", token.slice(2, -2)));
+          else if (token.startsWith("*"))
+            parent.appendChild(node("em", token.slice(1, -1)));
+          else {
+            const parts = token.match(/^\[([^\]]+)\]\((.+)\)$/),
+              label = parts[1],
+              url = parts[2];
+            if (/^https?:\/\//i.test(url)) {
+              try {
+                const u = new URL(url);
+                if (!["http:", "https:"].includes(u.protocol)) throw Error();
+                const a = node("a", label);
+                a.href = u.href;
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                parent.appendChild(a);
+              } catch {
+                parent.appendChild(document.createTextNode(label));
+              }
+            } else if (/^file:\/\//i.test(url) && citationPath(url)) {
+              parent.appendChild(
+                action(label, () => openFile(citationPath(url))),
+              );
+            } else parent.appendChild(document.createTextNode(label));
+          }
+          start = re.lastIndex;
+        }
+        parent.appendChild(document.createTextNode(text.slice(start)));
+      }
+      function tableCells(line) {
+        let text = line.trim();
+        if (text.startsWith("|")) text = text.slice(1);
+        if (text.endsWith("|") && !text.endsWith("\\|"))
+          text = text.slice(0, -1);
+        const cells = [];
+        let cell = "",
+          code = false;
+        for (let i = 0; i < text.length; i++) {
+          if (text[i] === "\\" && text[i + 1] === "|") {
+            cell += "|";
+            i++;
+          } else if (text[i] === "`") {
+            code = !code;
+            cell += text[i];
+          } else if (text[i] === "|" && !code) {
+            cells.push(cell.trim());
+            cell = "";
+          } else cell += text[i];
+        }
+        cells.push(cell.trim());
+        return cells;
+      }
+      function tableHeader(lines, index) {
+        if (!lines[index]?.includes("|") || !lines[index + 1]) return null;
+        const headers = tableCells(lines[index]),
+          separators = tableCells(lines[index + 1]);
+        return headers.length >= 2 &&
+          headers.length === separators.length &&
+          separators.every((cell) => /^:?-{3,}:?$/.test(cell))
+          ? headers
+          : null;
+      }
+      function markdown(container, text) {
+        const lines = String(text || "").split("\n");
+        for (let i = 0; i < lines.length;) {
+          const line = lines[i];
+          if (/^\s*```/.test(line)) {
+            const language = line.replace(/^\s*```/, "").trim();
+            const code = [];
+            i++;
+            while (i < lines.length && !/^\s*```/.test(lines[i]))
+              code.push(lines[i++]);
+            if (i < lines.length) i++;
+            const block = node("div", undefined, "code-block"),
+              head = node("div", undefined, "code-head");
+            head.appendChild(node("span", language || "代码"));
+            head.appendChild(action("复制代码", () => copy(code.join("\n"))));
+            block.appendChild(head);
+            const pre = node("pre");
+            pre.appendChild(node("code", code.join("\n")));
+            block.appendChild(pre);
+            container.appendChild(block);
+            continue;
+          }
+          if (!line.trim()) {
+            i++;
+            continue;
+          }
+          const headers = tableHeader(lines, i);
+          if (headers) {
+            const wrapper = node("div", undefined, "markdown-table"),
+              table = node("table"),
+              head = node("thead"),
+              headerRow = node("tr"),
+              body = node("tbody");
+            for (const label of headers) {
+              const cell = node("th");
+              cell.setAttribute("scope", "col");
+              inline(cell, label);
+              headerRow.appendChild(cell);
+            }
+            head.appendChild(headerRow);
+            table.appendChild(head);
+            i += 2;
+            while (
+              i < lines.length &&
+              lines[i].trim() &&
+              lines[i].includes("|") &&
+              !/^\s*```/.test(lines[i])
+            ) {
+              const values = tableCells(lines[i++]),
+                row = node("tr");
+              headers.forEach((_, column) => {
+                const cell = node("td");
+                inline(cell, values[column] || "");
+                row.appendChild(cell);
+              });
+              body.appendChild(row);
+            }
+            table.appendChild(body);
+            wrapper.appendChild(table);
+            container.appendChild(wrapper);
+            continue;
+          }
+          const heading = line.match(/^(#{1,6})\s+(.*)$/);
+          if (heading) {
+            const h = node("h" + heading[1].length);
+            inline(h, heading[2]);
+            container.appendChild(h);
+            i++;
+            continue;
+          }
+          if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
+            const ordered = /^\s*\d+\./.test(line),
+              list = node(ordered ? "ol" : "ul");
+            while (
+              i < lines.length &&
+              (ordered ? /^\s*\d+\.\s+/ : /^\s*[-*]\s+/).test(lines[i])
+            ) {
+              const li = node("li");
+              inline(li, lines[i++].replace(/^\s*([-*]|\d+\.)\s+/, ""));
+              list.appendChild(li);
+            }
+            container.appendChild(list);
+            continue;
+          }
+          const p = node("p"),
+            paragraph = [];
+          while (
+            i < lines.length &&
+            lines[i].trim() &&
+            !tableHeader(lines, i) &&
+            !/^\s*```|^#{1,6}\s|^\s*([-*]|\d+\.)\s+/.test(lines[i])
+          )
+            paragraph.push(lines[i++]);
+          inline(p, paragraph.join("\n"));
+          container.appendChild(p);
+        }
+      }
+      function renderEvents(container, turn) {
+        const groups = new Map();
+        const lifecycle = new Set([
+          "init",
+          "initialized",
+          "user_input",
+          "agent_response",
+          "completion",
+          "complete",
+          "done",
+        ]);
+        const toolLabels = {
+          read_file: "读取文件",
+          write_file: "写入文件",
+          edit_file: "编辑文件",
+          run_command: "执行命令",
+          gemini_browser: "操作浏览器",
+        };
+        const statusLabels = {
+          running: "执行中",
+          started: "执行中",
+          pending: "等待中",
+          succeeded: "已完成",
+          completed: "已完成",
+          done: "已完成",
+          success: "已完成",
+          failed: "失败",
+          error: "失败",
+          cancelled: "已停止",
+          interrupted: "未完成",
+        };
+        for (const e of turn.events || []) {
+          const type = String(e.type || "").toLowerCase(),
+            name = String(e.tool_name || "").toLowerCase();
+          if (lifecycle.has(type) || lifecycle.has(name)) continue;
+          const error =
+            type === "error" && typeof e.text === "string" && e.text.trim();
+          if (!error && !name && !["tool", "command"].includes(type)) continue;
+          const key =
+            e.step_index === undefined ? name || type : String(e.step_index);
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(e);
+        }
+        for (const [key, events] of groups) {
+          const card = node("details"),
+            last = events.at(-1);
+          const name = String(last.tool_name || "");
+          const label =
+            toolLabels[name.toLowerCase()] ||
+            name ||
+            (last.type === "error"
+              ? "执行错误"
+              : last.type === "command"
+                ? "执行命令"
+                : "工具调用");
+          const state =
+            last.type === "error"
+              ? "failed"
+              : ["failed", "cancelled", "interrupted"].includes(turn.status)
+                ? turn.status
+                : last.state || turn.status || "";
+          const stateLabel =
+            statusLabels[String(state).toLowerCase()] || String(state);
+          const stepKey = selected.id + ":" + turn.id + ":" + key;
+          card.open = expandedSteps.get(stepKey) || false;
+          card.addEventListener("toggle", () =>
+            expandedSteps.set(stepKey, card.open),
+          );
+          card.appendChild(
+            node(
+              "summary",
+              label +
+                (last.step_index === undefined ? "" : " " + last.step_index) +
+                " · " +
+                stateLabel,
+            ),
+          );
+          card.appendChild(
+            node("pre", events.map((x) => x.text || "").join("\n")),
+          );
+          container.appendChild(card);
+        }
+        if ((selected?.project || selected?.project_path) && turn.changes_supported === false && turn.status === "succeeded")
+          container.appendChild(node("small", "此项目不支持更改文件统计"));
+        if (turn.changes_complete === false && turn.status === "succeeded")
+          container.appendChild(node("small", "部分文件未纳入改动预览"));
+        for (const change of turn.changes || []) {
+          if (typeof change.path === "string")
+            container.appendChild(
+              action((change.status || "修改") + " " + change.path, () =>
+                openChange(change),
+              ),
+            );
+        }
+      }
+      function renderConversation() {
+        renderWorkspaceFiles();
+        messages.replaceChildren();
+        $("chat").className =
+          "chat" + (!selected?.turns.length ? " empty" : "");
+        if (!selected) return;
+        if (selected.read_only)
+          messages.appendChild(
+            node(
+              "p",
+              selected.owner_message ||
+                "任务正在其他窗口运行，请刷新历史查看状态",
+              "turn-status",
+            ),
+          );
+        selected.turns.forEach((turn, index) => {
+          const key = selected.id + ":" + turn.id;
+          let pair = messageNodes.get(key);
+          if (!pair) {
+            pair = {
+              user: node("div", undefined, "message user"),
+              assistant: node("div", undefined, "message assistant"),
+            };
+            messageNodes.set(key, pair);
+          }
+          pair.user.replaceChildren(node("span", turn.question));
+          for (const attachment of turn.attachments || []) {
+            pair.user.appendChild(
+              action(attachment.name, () => {
+                previewAttachment(attachment);
+              }),
+            );
+          }
+          messages.appendChild(pair.user);
+          const a = pair.assistant;
+          a.replaceChildren();
+          renderEvents(a, turn);
+          if (turn.answer) { const bubble = node("div", undefined, "native-answer-bubble"); markdown(bubble, turn.answer); a.appendChild(bubble); }
+          let progress = {
+            preparing_project: "正在准备项目…",
+            starting_runtime: "正在启动项目任务…",
+            waiting_model: "正在等待Gemini网页响应…",
+            generating: "正在生成回答…",
+            running_tools: "正在执行项目工具…",
+            checking_changes: "正在检查文件改动…",
+          }[turn.phase] || "正在回答…";
+          if (!turn.answer && Number.isFinite(turn.elapsed_ms) && turn.elapsed_ms >= 3000)
+            progress += " 已等待" + Math.floor(turn.elapsed_ms / 1000) + "秒";
+          if (turn.status !== "succeeded")
+            a.appendChild(
+              node(
+                "div",
+                turn.error ||
+                  {
+                    running: progress,
+                    failed: "回答失败",
+                    cancelled: "已停止",
+                    interrupted: "回答未完成，请重试",
+                  }[turn.status] ||
+                  "回答未完成",
+                "turn-status",
+              ),
+            );
+          const bar = node("div", undefined, "actions");
+          if (turn.answer)
+            bar.appendChild(action("复制回答", () => copy(turn.answer)));
+          if (turn.status === "succeeded") bar.appendChild(action("分支", () => awaitFork(turn, true)));
+          if (turn.status !== "running") {
+            bar.appendChild(
+              action("编辑", () => {
+                if (job || remoteOwner || selected.read_only) return;
+                if (index !== selected.turns.length - 1) { awaitFork(turn); return; }
+                editing = turn.id;
+                prompt.value = turn.question;
+                attachments = (turn.attachments || []).slice();
+                renderAttachments();
+                controls();
+                prompt.focus();
+              }),
+            );
+            if (index === selected.turns.length - 1) bar.appendChild(
+              action(turn.status === "succeeded" ? "重新生成" : "重试", () => {
+                if (job || remoteOwner || selected.read_only) return;
+                editing = turn.id;
+                prompt.value = turn.question;
+                attachments = (turn.attachments || []).slice();
+                submitTurn();
+              }),
+            );
+          }
+          for (const button of Array.from(bar.children)) {
+            if (button.textContent !== "复制回答")
+              button.disabled = !!job || !!remoteOwner || !!selected.read_only;
+          }
+          a.appendChild(bar);
+          messages.appendChild(a);
+        });
+        const transcript = $("transcript");
+        transcript.scrollTop = transcript.scrollHeight;
+      }
+      function renderAttachments() {
+        $("attachments").replaceChildren();
+        $("attachmentPreview").hidden = true;
+        attachments.forEach((a, i) => {
+          const chip = node("div", undefined, "attachment-chip");
+          chip.appendChild(
+            action(a._path || a.name, () => {
+              previewAttachment(a);
+            }),
+          );
+          chip.appendChild(
+            action("×", () => {
+              attachments.splice(i, 1);
+              renderAttachments();
+              saveDraft();
+            }),
+          );
+          $("attachments").appendChild(chip);
+        });
+      }
+      function previewAttachment(attachment) {
+        const view = $("attachmentPreview");
+        view.hidden = false;
+        view.textContent = attachment.content || "图片 · " + attachment.mime;
+        if (
+          /^image\/(png|jpeg|webp)$/.test(attachment.mime) &&
+          typeof attachment.data === "string" &&
+          /^[A-Za-z0-9+/]*={0,2}$/.test(attachment.data)
+        ) {
+          const img = node("img");
+          img.src = "data:" + attachment.mime + ";base64," + attachment.data;
+          img.alt = attachment.name;
+          view.replaceChildren(img);
+        }
+      }
+      function imagesAllowed(conversation = selected) {
+        return (
+          capabilities.image_attachments !== false &&
+          conversation?.capabilities?.image_attachments !== false
+        );
+      }
+      function validateAttachments(
+        items,
+        project = selected?.project,
+        conversation = selected,
+      ) {
+        if (items.length > 5) throw new Error("最多附加 5 个文件");
+        let textBytes = 0,
+          imageBytes = 0;
+        for (const a of items) {
+          const size =
+            a._size ||
+            (a.content
+              ? utf8Size(a.content)
+              : Math.floor(((a.data || "").length * 3) / 4));
+          if (a.data) {
+            if (!imagesAllowed(conversation)) throw new Error(imageUnavailable);
+            if (project) throw new Error("项目任务仅支持文本附件");
+            if (size > 2 * 1024 * 1024) throw new Error("图片每个最多 2 MiB");
+            imageBytes += size;
+          } else {
+            if (size > 32768) throw new Error("文本文件每个最多 32 KiB");
+            textBytes += size;
+          }
+        }
+        if (textBytes > 49152) throw new Error("文本附件合计最多 48 KiB");
+        if (imageBytes > 6 * 1024 * 1024)
+          throw new Error("图片附件合计最多 6 MiB");
+      }
+      function utf8Size(s) {
+        let n = 0;
+        for (const c of String(s)) {
+          const point = c.codePointAt(0);
+          n += point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
+        }
+        return n;
+      }
+      $("fileInput").addEventListener("change", async () => {
+        const target = selected,
+          version = selectionVersion,
+          chosen = Array.from($("fileInput").files || []);
+        if (!target) return;
+        try {
+          const added = [];
+          for (const f of chosen) {
+            if (f.type.startsWith("image/") && !imagesAllowed(target))
+              throw new Error(imageUnavailable);
+            const image = /^image\/(png|jpeg|webp)$/.test(f.type);
+            if (f.type.startsWith("image/") && !image)
+              throw new Error("图片仅支持 PNG、JPEG、WebP");
+            if (f.size > (image ? 2 * 1024 * 1024 : 32768))
+              throw new Error(
+                image ? "图片每个最多 2 MiB" : "文本文件每个最多 32 KiB",
+              );
+            const bytes = new Uint8Array(await f.arrayBuffer());
+            let a = {
+              name: f.name,
+              mime: image ? f.type : f.type || "text/plain",
+              _size: bytes.length,
+            };
+            if (image) {
+              let binary = "";
+              for (const b of bytes) binary += String.fromCharCode(b);
+              a.data = btoa(binary);
+            } else {
+              a.content = new TextDecoder("utf-8", { fatal: true }).decode(
+                bytes,
+              );
+              if (a.content.includes("\0"))
+                throw new Error("请选择 UTF-8 文本或代码文件");
+            }
+            added.push(a);
+          }
+          if (selected?.id === target.id) saveDraft();
+          const draft = drafts.get(target.id) || {
+            text: "",
+            attachments: [],
+            editing: "",
+          };
+          validateAttachments(
+            [...(draft.attachments || []), ...added],
+            target.project,
+            target,
+          );
+          draft.attachments = [...(draft.attachments || []), ...added];
+          drafts.set(target.id, draft);
+          if (selected?.id === target.id) {
+            attachments = draft.attachments.slice();
+            renderAttachments();
+            status.textContent = "附件已添加";
+          }
+        } catch (e) {
+          if (version === selectionVersion) fail(e);
+        } finally {
+          $("fileInput").value = "";
+        }
+      });
+      function schedulePoll() {
+        clearTimeout(pollTimer);
+        if (job && !job.recovery) pollTimer = setTimeout(() => pollTask(), 900);
+      }
+      function snapshot(value, current) {
+        if (job !== current) return;
+        if (
+          value.id !== current.id ||
+          (value.conversation_id &&
+            value.conversation_id !== current.conversationId) ||
+          (value.turn_id && value.turn_id !== current.turnId) ||
+          !["running", "succeeded", "failed", "cancelled"].includes(
+            value.status,
+          )
+        )
+          throw new Error("任务返回了无效状态");
+        const c = conversations.get(current.conversationId),
+          turn = c?.turns.find((t) => t.id === current.turnId);
+        if (!turn) throw new Error("任务对应的对话已丢失");
+        if (typeof value.cursor === "string" && /^\d+$/.test(value.cursor))
+          current.cursor = value.cursor;
+        for (const e of value.events || []) {
+          if (Number.isSafeInteger(e.sequence) && e.sequence > current.seen) {
+            current.seen = e.sequence;
+            turn.events.push(e);
+            if (["assistant_delta", "text_delta"].includes(e.type))
+              turn.answer += String(e.text || "");
+          }
+        }
+        if (typeof value.answer === "string") turn.answer = value.answer;
+        if (typeof value.phase === "string") turn.phase = value.phase;
+        for (const key of ["elapsed_ms", "first_output_ms"])
+          if (Number.isFinite(value[key]) && value[key] >= 0) turn[key] = value[key];
+        if (typeof value.changes_complete === "boolean") turn.changes_complete = value.changes_complete;
+        if (value.context_info) current.context_info = turn.context_info = value.context_info;
+        if (Array.isArray(value.queued_messages)) c.queued_messages = value.queued_messages;
+        current.recovery = false;
+        if (value.status === "running") {
+          if (selected?.id === c.id) {
+            status.textContent = "Gemini 正在回答…";
+            renderConversation();
+          }
+          schedulePoll();
+          return;
+        }
+        clearTimeout(pollTimer);
+        turn.status = value.status;
+        turn.error = value.error || "";
+        if (typeof value.answer === "string") turn.answer = value.answer;
+        turn.changes = value.changes || [];
+        turn.changes_supported = value.changes_supported;
+        c.active_task_id = "";
+        job = null;
+        const r = records.find((x) => x.id === c.id);
+        if (r) r.status = "idle";
+        if (selected?.id === c.id) {
+          renderConversation();
+          status.textContent =
+            value.status === "succeeded"
+              ? "回答完成"
+              : value.status === "cancelled"
+                ? "任务已取消"
+                : turn.error || "回答失败";
+        } else status.textContent = "另一对话的任务已结束";
+        renderHistory();
+        controls();
+        if (selected?.id === c.id && workspaceTab === "browser" && !$("projectPanel").hidden && (value.browser_updated || turn.events.some(e => e.browser_updated || e.tool_name === "gemini_browser"))) {
+          browserRefreshPending = c.id; drainBrowserRefresh();
+        }
+        refreshRecords().catch(() => {
+          if (!job) status.textContent += " · 历史刷新失败，可点击刷新历史";
+        });
+        if (value.next_task_id || (value.status === "succeeded" && c.queued_messages?.length)) recoverNextTask(c.id, value.next_task_id).catch(fail);
+      }
+      async function pollTask(cancel = false) {
+        const current = job;
+        if (!current?.id || current.rpcBusy) return;
+        clearTimeout(pollTimer);
+        current.rpcBusy = true;
+        controls();
+        try {
+          snapshot(
+            await tool(
+              cancel ? "gemini_turn_cancel" : "gemini_turn_status",
+              cancel
+                ? { task_id: current.id }
+                : { task_id: current.id, after: current.cursor },
+            ),
+            current,
+          );
+        } catch (e) {
+          if (job === current) {
+            current.recovery = true;
+            status.textContent = e.message + " · 可重试查询或停止任务";
+          }
+        } finally {
+          current.rpcBusy = false;
+          controls();
+        }
+      }
+      async function submitTurn() {
+        const question = prompt.value.trim();
+        if (
+          !ready ||
+          !modelCatalog.length ||
+          mutating ||
+          pendingContinuation ||
+          browserBusy ||
+          remoteOwner ||
+          !selected ||
+          selected.read_only ||
+          !question
+        )
+          return;
+        try {
+          validateAttachments(attachments);
+        } catch (e) {
+          fail(e);
+          return;
+        }
+        const c = selected,
+          replace = editing,
+          payload = attachments.map(({ _size, _path, ...a }) => a);
+        if (job) { if (job.conversationId === c.id && job.id && !replace && !job.recovery) await enqueueTurn(question, payload); return; }
+        status.dataset.visible = "false";
+        const turn = {
+          id: replace || "pending",
+          question,
+          answer: "",
+          status: "running",
+          attachments: payload,
+          events: [],
+          changes: [],
+        };
+        const old = c.turns.at(-1);
+        if (replace && old?.id !== replace) {
+          fail(new Error("仅可编辑最后一轮"));
+          return;
+        }
+        if (replace) c.turns.pop();
+        c.turns.push(turn);
+        job = {
+          id: "",
+          conversationId: c.id,
+          turnId: turn.id,
+          cursor: "0",
+          seen: 0,
+          rpcBusy: false,
+          recovery: false,
+        };
+        const current = job;
+        prompt.value = "";
+        attachments = [];
+        editing = "";
+        saveDraft();
+        renderAttachments();
+        renderConversation();
+        controls();
+        const args = { conversation_id: c.id, prompt: question };
+        if (payload.length) args.attachments = JSON.stringify(payload);
+        if (replace) args.replace_turn = replace;
+        try {
+          const value = await tool("gemini_turn_start", args);
+          if (
+            typeof value.id !== "string" ||
+            !value.id ||
+            !["running", "succeeded", "failed", "cancelled"].includes(
+              value.status,
+            ) ||
+            (value.conversation_id && value.conversation_id !== c.id) ||
+            typeof value.turn_id !== "string" ||
+            !value.turn_id
+          )
+            throw new Error("任务未返回有效标识");
+          current.id = value.id;
+          current.turnId = turn.id = value.turn_id;
+          turn.task_id = value.id;
+          const saved = conversations.get(c.id);
+          saved.active_task_id = value.id;
+          if (value.project && typeof value.project.id === "string" && typeof value.project.path === "string") {
+            saved.project = value.project; saved.project_path = value.project.path;
+            const record = records.find((x) => x.id === saved.id);
+            if (record) Object.assign(record, {project:saved.project, project_path:saved.project_path});
+            if (selected?.id === saved.id) { selected = saved; renderProject(); }
+          }
+          renderHistory();
+          if (value.status === "running") schedulePoll();
+          else await pollTask();
+        } catch (e) {
+          turn.status = "failed";
+          turn.error = "启动失败：" + e.message;
+          turn.id = replace || "";
+          job = null;
+          if (!current.id) {
+            const saved = conversations.get(c.id);
+            saved.turns = saved.turns.filter((t) => t !== turn);
+            if (replace && old) saved.turns.push(old);
+            drafts.set(c.id, {
+              text: question,
+              attachments: payload,
+              editing: replace,
+            });
+            if (selected?.id === c.id) {
+              prompt.value = question;
+              attachments = payload;
+              editing = replace;
+              renderAttachments();
+            }
+          }
+          status.textContent = turn.error;
+          if (selected?.id === c.id) renderConversation();
+        } finally {
+          controls();
+        }
+      }
+      function renderProject() {
+        previewRequest++;
+        const p = selected?.project;
+        $("projectPanelTitle").textContent = p?.name || "Project";
+        $("projectFilesSection").hidden = !p;
+        $("projectLegacySetup").hidden = true;
+        $("projectInfo").textContent = p ? String(p.display_path || p.path) : "";
+        $("projectInfo").title = p?.runtime || "";
+        $("projectPath").value =
+          p?.display_path || selected?.project_path || "";
+        activeDiff = null; $("diffViewer").hidden = true; $("preview").hidden = false;
+        $("previewDiffTab").hidden = $("diffUnified").hidden = $("diffSplit").hidden = true;
+        previewFile = null;
+        $("preview").textContent = "选择文件查看内容";
+        $("previewPath").textContent = "";
+        $("files").replaceChildren();
+        if (p) renderFiles(p.files || [], $("files"), p);
+        renderWorkspaceFiles();
+        controls();
+      }
+      function renderFiles(entries, container, p) {
+        for (const f of entries.slice(0, 200)) {
+          const wrap = node("div"),
+            b = action(
+              (f.directory ? "▸ " : "") + String(f.name || f.path),
+              async () => {
+                if (selected?.project !== p) return;
+                if (!f.directory) {
+                  await openFile(f.path);
+                  return;
+                }
+                if (wrap.dataset.expanded === "yes") {
+                  wrap.replaceChildren(b);
+                  wrap.dataset.expanded = "no";
+                  b.textContent = "▸ " + String(f.name || f.path);
+                  return;
+                }
+                try {
+                  const value = await tool("gemini_project_list", {
+                    project_id: p.id,
+                    path: f.path,
+                  });
+                  if (selected?.project !== p) return;
+                  const children = node("div");
+                  children.style.paddingLeft = "14px";
+                  renderFiles(value.files || [], children, p);
+                  wrap.appendChild(children);
+                  wrap.dataset.expanded = "yes";
+                  b.textContent = "▾ " + String(f.name || f.path);
+                } catch (e) {
+                  fail(e);
+                }
+              },
+            );
+          wrap.appendChild(b);
+          b.className = "file";
+          container.appendChild(wrap);
+        }
+      }
+      async function openFile(path) {
+        const p = selected?.project;
+        activeDiff = null; $("diffViewer").hidden = true; $("preview").hidden = false;
+        $("previewFileTab").setAttribute("aria-selected", "true"); $("previewDiffTab").setAttribute("aria-selected", "false");
+        if (
+          !p ||
+          typeof path !== "string" ||
+          !path ||
+          path.split(/[\\/]/).includes("..")
+        )
+          return;
+        const owner = selected.id, version = selectionVersion, requestId = ++previewRequest;
+        previewFile = null;
+        $("previewPath").textContent = path;
+        showWorkspaceTab("preview"); $("workspaceImage").hidden = true; $("sessionFileSource").textContent = "";
+        $("previewDiffTab").hidden = $("diffUnified").hidden = $("diffSplit").hidden = true;
+        $("preview").textContent = "正在读取文件…";
+        try {
+          const content = await tool("gemini_project_file", {
+            project_id: p.id,
+            path,
+          });
+          if (selected?.id !== owner || selected?.project !== p || selectionVersion !== version || previewRequest !== requestId) return;
+          previewFile = {
+            name: String(content.path || path)
+              .split(/[\\/]/)
+              .at(-1),
+            _path: content.path || path,
+            mime: "text/plain",
+            content: String(content.content || ""),
+          };
+          $("previewPath").textContent = previewFile._path;
+          $("preview").textContent =
+            previewFile.content + (content.truncated ? "\n\n[内容已截断]" : "");
+          controls();
+        } catch (e) {
+          if (selected?.id === owner && selected?.project === p && selectionVersion === version && previewRequest === requestId) $("preview").textContent = e.message;
+        }
+      }
+      async function changeProject(p) {
+        const target = selected,
+          version = selectionVersion;
+        const data = {
+          model: model.value,
+          account: "account1",
+          project_path: p?.path || "",
+        };
+        if (target.turns.length) {
+          await createConversation(data);
+          return;
+        }
+        mutating = true;
+        controls();
+        try {
+          const c = remember(
+            await tool("gemini_history", {
+              action: "update",
+              conversation_id: target.id,
+              data: JSON.stringify(data),
+            }),
+          );
+          if (version !== selectionVersion) return;
+          selected = c;
+          if (p && !c.project) c.project = p;
+          renderProject();
+          renderConversation();
+          renderHistory();
+        } finally {
+          mutating = false;
+          controls();
+        }
+      }
+      $("openProject").addEventListener("click", async () => {
+        if (
+          !ready ||
+          job ||
+          remoteOwner ||
+          selected?.read_only ||
+          mutating ||
+          !$("projectPath").value.trim()
+        )
+          return;
+        const version = selectionVersion;
+        mutating = true;
+        controls();
+        try {
+          const p = await tool("gemini_project_open", {
+            path: $("projectPath").value.trim(),
+          });
+          if (!p.id || !Array.isArray(p.files))
+            throw new Error("项目返回了无效数据");
+          if (version !== selectionVersion) return;
+          mutating = false;
+          await changeProject(p);
+          status.textContent = "项目已打开";
+        } catch (e) {
+          fail(e);
+        } finally {
+          mutating = false;
+          controls();
+        }
+      });
+      $("pickProject").addEventListener("click", async () => {
+        if (!ready || job || remoteOwner || selected?.read_only || mutating)
+          return;
+        const version = selectionVersion;
+        try {
+          const v = await tool("gemini_project_pick", {});
+          if (version !== selectionVersion || job || mutating) return;
+          if (v.cancelled) return;
+          if (!v.supported) {
+            status.textContent = "此宿主不支持文件夹选择，请输入项目路径";
+            return;
+          }
+          if (v.path) {
+            $("projectPath").value = v.path;
+            $("openProject").click();
+          }
+        } catch (e) {
+          fail(e);
+        }
+      });
+      $("closeProject").addEventListener("click", async () => {
+        if (job || remoteOwner || selected?.read_only || mutating) return;
+        try {
+          await changeProject(null);
+          status.textContent = "已关闭项目 · 直接聊天";
+        } catch (e) {
+          fail(e);
+        }
+      });
+      $("attachContext").addEventListener("click", () => {
+        if (!previewFile) return;
+        try {
+          const { _source, _change, ...file } = previewFile;
+          const context = {
+            ...file,
+            name: String(file.name || "context.txt").split(/[\\/]/).at(-1),
+            content:
+              previewFile.data ? undefined : (previewFile._source || "项目文件") + ": " + previewFile._path + "\n\n" + previewFile.content,
+          };
+          validateAttachments([...attachments, context]);
+          attachments.push(context);
+          renderAttachments();
+          saveDraft();
+          status.textContent = "文件上下文已添加";
+        } catch (e) {
+          fail(e);
+        }
+      });
+      model.addEventListener("change", async () => {
+        const target = selected;
+        try { await updateSettings({ model: model.value }); }
+        catch (e) { if (selected?.id === target?.id) model.value = target.model; fail(e); }
+      });
+      $("composer").addEventListener("submit", (e) => {
+        e.preventDefault();
+        submitTurn();
+      });
+      prompt.addEventListener("input", () => { sizePrompt(); saveDraft(); controls(); });
+      prompt.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowUp" && !e.isComposing && !prompt.value && !job && !remoteOwner && !mutating && !pendingContinuation && !selected?.read_only) {
+          const turn = selected?.turns.at(-1);
+          if (turn && turn.status !== "running") { e.preventDefault(); editing = turn.id; prompt.value = turn.question; attachments = (turn.attachments || []).slice(); renderAttachments(); sizePrompt(); saveDraft(); controls(); }
+          return;
+        }
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          $("composer").requestSubmit();
+        }
+      });
+      $("cancelEdit").addEventListener("click", () => {
+        editing = "";
+        prompt.value = "";
+        attachments = [];
+        saveDraft();
+        renderAttachments();
+        controls();
+      });
+      $("refreshHistory").addEventListener("click", refreshHistory);
+      $("newConversation").addEventListener("click", () =>
+        createConversation(),
+      );
+      $("historySearch").addEventListener("input", () => { historyMatches = null; historySearchVersion++; clearTimeout(historySearchTimer); renderHistory(); if ($("historySearch").value.trim()) historySearchTimer = setTimeout(() => searchHistory().catch(fail), 300); });
+      $("historySearch").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(historySearchTimer); searchHistory().catch(fail); } });
+      $("showArchived").addEventListener("change", () => { historyMatches = null; renderHistory(); if ($("historySearch").value.trim()) searchHistory().catch(fail); });
+      $("toggleHistory").addEventListener("click", () => {
+        $("historyDrawer").hidden = !$("historyDrawer").hidden;
+        fitWorkspace();
+      });
+      $("closeHistory").addEventListener("click", () => {
+        $("historyDrawer").hidden = true;
+        fitWorkspace();
+      });
+      $("toggleProject").addEventListener("click", () => {
+        if ($("projectPanel").hidden) showWorkspaceTab(workspaceTab);
+        else { $("projectPanel").hidden = true; controls(); }
+      });
+      $("hideProject").addEventListener("click", () => {
+        $("projectPanel").hidden = true;
+        controls();
+      });
+      if (!window.NativeChatUX) $("addAttachment").addEventListener("click", () => {
+        $("fileInput").click();
+      });
+      $("refreshProject").addEventListener("click", async () => {
+        const p = selected?.project; if (!p) return;
+        try { const value = await tool("gemini_project_list", { project_id: p.id, path: "" }); if (selected?.project !== p) return; p.files = value.files || []; $("files").replaceChildren(); renderFiles(p.files, $("files"), p); } catch (e) { fail(e); }
+      });
+      $("projectExplorer").addEventListener("click", () => showWorkspaceTab("files"));
+      $("previewFileTab").addEventListener("click", () => { if (previewFile) { $("preview").hidden = false; $("diffViewer").hidden = true; $("previewFileTab").setAttribute("aria-selected", "true"); $("previewDiffTab").setAttribute("aria-selected", "false"); } else if (activeDiff) openFile(activeDiff.path); });
+      $("previewDiffTab").addEventListener("click", () => { if (activeDiff) renderDiff(); });
+      $("diffUnified").addEventListener("click", () => { diffMode = "unified"; renderDiff(); });
+      $("diffSplit").addEventListener("click", () => { diffMode = "split"; renderDiff(); });
+      $("stopTask").addEventListener("click", () => pollTask(true));
+      $("retryTask").addEventListener("click", () => pollTask());
+      window.addEventListener("message", (event) => {
+        if (
+          event.source !== window.parent ||
+          !event.data ||
+          event.data.jsonrpc !== "2.0"
+        )
+          return;
+        const m = event.data;
+        if (m.method) {
+          if (m.method === "ping" && m.id !== undefined)
+            post({ jsonrpc: "2.0", id: m.id, result: {} });
+          if (m.method === "ui/notifications/host-context-changed")
+            applyContext(m.params || {});
+          return;
+        }
+        const entry = pending.get(m.id);
+        if (!entry || (!("result" in m) && !m.error)) return;
+        pending.delete(m.id);
+        clearTimeout(entry.timer);
+        if (m.error) entry.reject(new Error(m.error.message || "协议请求失败"));
+        else entry.resolve(m.result);
+      });
+      async function updateSettings(data) {
+        if (!ready || mutating || job || remoteOwner || pendingContinuation || !selected || selected.read_only) throw new Error("请先等待当前任务结束再修改设置");
+        const target = selected, version = selectionVersion;
+        saveDraft(); mutating = true; controls();
+        try {
+          const c = remember(await tool("gemini_history", { action: "update", conversation_id: target.id, data: JSON.stringify(data) }));
+          if (version !== selectionVersion || selected?.id !== target.id) return c;
+          selected = c; model.value = c.model || model.value; renderHistory(); renderConversation(); return c;
+        } finally { mutating = false; controls(); }
+      }
+      async function attachFileContext(file) {
+        const context = { ...file, content: "项目文件: " + (file._path || file.name) + "\n\n" + file.content };
+        validateAttachments([...attachments, context]); attachments.push(context);
+        renderAttachments(); saveDraft(); controls(); status.textContent = "文件上下文已添加";
+      }
+      async function awaitFork(turn, includeTarget = false) {
+        if (job || remoteOwner || mutating || selected?.read_only) return;
+        const owner = selected.id, version = selectionVersion; saveDraft(); mutating = true; controls();
+        try {
+          const c = remember(await tool("gemini_history", { action: "fork", conversation_id: owner, data: JSON.stringify({ turn_id: turn.id, ...(includeTarget ? { include_target: true } : {}) }) }));
+          drafts.set(c.id, { text: includeTarget ? "" : turn.question, attachments: includeTarget ? [] : (turn.attachments || []).slice(), editing: "" });
+          if (version !== selectionVersion || selected?.id !== owner) return;
+          selectionVersion++; selected = c; model.value = c.model; restoreDraft(); renderProject(); renderConversation(); renderHistory(); sizePrompt(); prompt.focus();
+        } catch (e) { fail(e); } finally { mutating = false; controls(); }
+      }
+      async function enqueueTurn(question, payload) {
+        const target = selected, raw = prompt.value, originalAttachments = attachments, ownerTaskId = job?.id;
+        if (!job?.id || job.conversationId !== target.id || target.read_only || remoteOwner || editing) return;
+        mutating = true; controls();
+        try {
+          const response = await tool("gemini_history", { action: "enqueue", conversation_id: target.id, data: JSON.stringify({ prompt: question, attachments: payload }) });
+          if (response.id !== target.id || !Array.isArray(response.turns)) throw new Error("排队返回了无效对话");
+          let c, refreshFailed = false;
+          if (job?.id !== ownerTaskId) {
+            try { c = remember(await tool("gemini_history", { action: "get", conversation_id: target.id })); }
+            catch (_) { c = conversations.get(target.id) || target; refreshFailed = true; }
+          } else c = remember(response);
+          const draft = drafts.get(target.id);
+          if (draft?.text === raw) drafts.set(target.id, { text: "", attachments: [], editing: "" });
+          if (selected?.id === target.id) {
+            selected = c;
+            if (prompt.value === raw && attachments === originalAttachments) { prompt.value = ""; attachments = []; saveDraft(); renderAttachments(); sizePrompt(); }
+            renderConversation(); status.textContent = refreshFailed ? "问题已加入队列，请刷新历史查看后续状态" : "已加入队列，当前回答完成后继续";
+          }
+        } catch (e) { fail(e); } finally { mutating = false; controls(); }
+      }
+      function adoptTask(c, id) {
+        const turn = c.turns.find((t) => t.task_id === id);
+        if (!turn) throw new Error("排队任务对应的消息不可用");
+        job = { id, conversationId: c.id, turnId: turn.id, cursor: "0", seen: Math.max(0, ...(turn.events || []).map((e) => Number.isSafeInteger(e.sequence) ? e.sequence : 0)), rpcBusy: false, recovery: false, context_info: turn.context_info };
+        schedulePoll();
+      }
+      async function recoverNextTask(conversationId, expectedId) {
+        if (pendingContinuation || job) return;
+        pendingContinuation = conversationId; controls();
+        try {
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const c = remember(await tool("gemini_history", { action: "get", conversation_id: conversationId }));
+            if (selected?.id === c.id) { selected = c; renderConversation(); }
+            if (c.read_only) { remoteOwner = { conversationId: c.id, taskId: c.active_task_id, message: c.owner_message || "任务正在其他窗口运行" }; return; }
+            const id = c.active_task_id || (expectedId && c.turns.some((t) => t.task_id === expectedId) ? expectedId : "");
+            if (id) { if (!job) adoptTask(c, id); return; }
+            if (!c.queued_messages.length || attempt === 2) return;
+            await new Promise((resolve) => setTimeout(resolve, 200));
+          }
+        } finally { pendingContinuation = ""; controls(); }
+      }
+      async function startQueued(queueId) {
+        if (!ready || mutating || job || remoteOwner || pendingContinuation || !selected || selected.read_only) throw new Error("请先等待当前任务结束");
+        const owner = selected.id; mutating = true; controls();
+        try {
+          const value = await tool("gemini_history", { action: "start_queued", conversation_id: owner, data: JSON.stringify({ queue_id: queueId }) });
+          if (typeof value.id !== "string" || !value.id || value.conversation_id !== owner) throw new Error("排队任务返回了无效标识");
+          await recoverNextTask(owner, value.id);
+        } finally { mutating = false; controls(); }
+      }
+      async function searchHistory() {
+        const query = $("historySearch").value.trim(), version = ++historySearchVersion;
+        if (!query) { historyMatches = null; renderHistory(); return; }
+        const value = await tool("gemini_history", { action: "search", data: JSON.stringify({ query, include_archived: !!$("showArchived").checked }) });
+        if (version !== historySearchVersion || $("historySearch").value.trim() !== query) return;
+        if (!Array.isArray(value.conversations)) throw new Error("历史搜索返回了无效列表");
+        for (const result of value.conversations) { if (!records.some((r) => r.id === result.id)) records.push(result); }
+        historyMatches = { query: query.toLowerCase(), ids: new Set(value.conversations.map((r) => r.id)) }; renderHistory();
+      }
+      function openChange(change) {
+        if (!change.diff && !change.before && !change.after) return openFile(change.path);
+        previewRequest++;
+        $("workspaceImage").hidden = true; activeDiff = change;
+        previewFile = typeof change.after === "string" ? {name:String(change.path).split(/[\\/]/).at(-1),_path:change.path,mime:"text/plain",content:change.after,_source:"已观察的改动"} : null;
+        $("preview").textContent = previewFile?.content || ""; $("sessionFileSource").textContent = "已观察的改动";
+        $("previewPath").textContent = change.path; showWorkspaceTab("preview"); renderDiff(); controls();
+      }
+      function renderDiff() {
+        if (!activeDiff) return;
+        const target = $("diffViewer"); target.replaceChildren(); target.hidden = false; $("preview").hidden = true;
+        $("previewDiffTab").hidden = $("diffUnified").hidden = $("diffSplit").hidden = false;
+        $("previewDiffTab").setAttribute("aria-selected", "true"); $("previewFileTab").setAttribute("aria-selected", "false");
+        if (diffMode === "split") {
+          const split = node("div", undefined, "diff-split"); split.append(node("pre", activeDiff.before || ""), node("pre", activeDiff.after || "")); target.appendChild(split);
+        } else {
+          const lines = node("div", undefined, "diff-lines");
+          for (const line of String(activeDiff.diff || "").split("\n")) lines.appendChild(node("span", line + "\n", "diff-line" + (line.startsWith("@@") ? " hunk" : line.startsWith("+") && !line.startsWith("+++") ? " added" : line.startsWith("-") && !line.startsWith("---") ? " removed" : "")));
+          target.appendChild(lines);
+        }
+        if (activeDiff.truncated) target.appendChild(node("p", "差异预览达到大小限制", "turn-status"));
+      }
+      async function switchBranch(branch) {
+        if (!ready || mutating || job || remoteOwner || !selected?.project || selected.read_only) throw new Error("请先等待当前项目任务结束");
+        const owner = selected, project = owner.project; mutating = true; controls();
+        try {
+          const value = await tool("gemini_project_git", { project_id: project.id, action: "switch", branch });
+          if (selected?.id !== owner.id || selected.project.id !== project.id) return value;
+          project.git = value; project.branch = value.current_branch || ""; controls(); return value;
+        } finally { mutating = false; controls(); }
+      }
+
+      function workspaceControls() {
+        const closeBlocked = !ready || !selected || !!job || !!remoteOwner || !!selected?.read_only || mutating || browserClosing.has(selected?.id);
+        const blocked = closeBlocked || browserBusy;
+        for (const id of ["browserOpen", "browserUrl"]) $(id).disabled = blocked;
+        const inactive = blocked || !browserSnapshot?.active;
+        for (const id of ["browserReload", "browserClose", "browserContext", "browserCapture"]) $(id).disabled = inactive;
+        $("browserBack").disabled = inactive || browserSnapshot?.can_go_back !== true;
+        $("browserForward").disabled = inactive || browserSnapshot?.can_go_forward !== true;
+        $("browserClose").disabled = closeBlocked;
+        $("browserClose").hidden = !workspaceLayout().tabs.includes("browser");
+        $("browserContext").disabled = inactive || !/^https?:/.test(browserSnapshot?.url || "");
+        $("browserCapture").disabled = inactive || !imagesAllowed();
+        $("browserCapture").title = imagesAllowed() ? "Add screenshot to conversation" : "当前账号不支持图片附件";
+        $("browserPageInput").disabled = !browserVisible() || !!job || !!remoteOwner || !!selected?.read_only || mutating || !browserSnapshot?.active;
+        $("browserOpen").hidden = !$("browserUrl").value.trim() || (!browserAddressDirty && !!browserSnapshot?.active);
+        $("browserRetry").disabled = blocked;
+        $("browserHostOpen").hidden = !hostCapabilities.openLinks;
+        $("browserHostOpen").disabled = inactive || !/^https?:/.test(browserSnapshot?.url || "");
+        syncBrowserObservation();
+      }
+      function resetWorkspace() {
+        if (workspaceOwner === selected?.id) return;
+        stopBrowserObservation(); browserInputs.length = 0; browserAddressDirty = false; browserComposing = false; browserObservationFailed = false;
+        workspaceOwner = selected?.id || ""; browserRequest++; previewRequest++; browserBusy = false; browserSnapshot = null; browserRefreshPending = "";
+        $("browserUrl").value = ""; $("browserScreenshot").hidden = true; $("browserScreenshot").src = "";
+        $("browserPageInput").value = ""; browserState("empty", "Enter a URL to browse");
+        $("workspaceImage").hidden = true; $("workspaceImage").src = ""; $("sessionFileSource").textContent = "";
+        previewFile = null; $("preview").textContent = "选择文件查看内容"; $("previewPath").textContent = "";
+        activeDiff = null;
+        const layout = workspaceLayout(); layout.tabs = layout.tabs.filter(tab => tab !== "preview");
+        if (layout.active === "preview") layout.active = layout.tabs.at(-1) || "launcher";
+        workspaceTab = layout.active;
+      }
+      function renderWorkspaceFiles() {
+        resetWorkspace(); const list = $("sessionFiles"); list.replaceChildren();
+        for (const [index, turn] of (selected?.turns || []).entries()) {
+          const source = "对话 " + (index + 1), items = [];
+          for (const file of turn.attachments || []) items.push({ ...file, _source: source + " · 附件" });
+          let number = 0;
+          for (const match of String(turn.answer || "").matchAll(/```([^\n`]*)\n([\s\S]*?)```/g)) {
+            const lang = match[1].trim().split(/\s/)[0], ext = {javascript:"js",typescript:"ts",python:"py",shell:"sh",bash:"sh"}[lang] || (/^[a-z0-9]{1,12}$/i.test(lang) ? lang : "txt");
+            items.push({ name: "snippet-" + (++number) + "." + ext, content: match[2], mime: "text/plain", _source: source + " · 回答代码" });
+          }
+          for (const change of turn.changes || []) items.push({ name: String(change.path || "changed-file"), content: String(change.after ?? change.diff ?? ""), mime: "text/plain", _source: source + " · 已观察的改动", _change: change });
+          for (const item of items) {
+            const fileButton = action(item.name + " · " + item._source, () => {
+            previewRequest++;
+            previewFile = {...item, _path: item._path || item.name}; activeDiff = null;
+            $("projectDetails").hidden = false; $("preview").hidden = false; $("diffViewer").hidden = true;
+            $("previewDiffTab").hidden = $("diffUnified").hidden = $("diffSplit").hidden = true;
+            $("previewFileTab").setAttribute("aria-selected", "true"); $("previewDiffTab").setAttribute("aria-selected", "false");
+            $("previewPath").textContent = item.name; $("sessionFileSource").textContent = item._source;
+            $("preview").textContent = item.data ? "图片附件" : String(item.content || "");
+            const image = item.data && /^image\/(png|jpeg|webp)$/.test(item.mime) && /^[A-Za-z0-9+/=\r\n]+$/.test(item.data);
+            $("workspaceImage").hidden = !image; $("workspaceImage").src = image ? "data:" + item.mime + ";base64," + item.data : "";
+            showWorkspaceTab("preview");
+            if (item._change?.diff) { activeDiff = item._change; renderDiff(); }
+            controls();
+            });
+            fileButton.className = "file"; fileButton.title = item._source;
+            fileButton.setAttribute("aria-label", item.name + " · " + item._source);
+            fileButton.replaceChildren(icon("description"), node("span", item.name));
+            list.appendChild(fileButton);
+          }
+        }
+        if (!list.children.length) list.appendChild(node("p", "此对话尚无文件", "workspace-label"));
+        renderWorkspaceSummary();
+      }
+      function setOverviewOpen(open) {
+        overviewOpen = !!open; $("overviewWorkspace").hidden = !overviewOpen;
+        $("workspaceOverviewTab").setAttribute("aria-expanded", String(overviewOpen));
+        if (overviewOpen) renderOverview();
+      }
+      function renderOverview() {
+        const overview = $("overviewWorkspace");
+        if (overviewOwner !== (selected?.id || "")) { overviewOwner = selected?.id || ""; overviewOpen = false; }
+        overview.hidden = !overviewOpen; $("workspaceOverviewTab").setAttribute("aria-expanded", String(overviewOpen));
+        overview.replaceChildren(node("h2", "Overview", "workspace-overview-heading"));
+        const navigation = node("div", undefined, "workspace-overview-nav");
+        for (const [label, tab, glyph] of [["Review","review","difference"],["Files","files","description"],["Terminal","terminal","terminal"]]) {
+          const button = action(label, () => { setOverviewOpen(false); showWorkspaceTab(tab); }); button.className = "workspace-overview-row";
+          button.setAttribute("aria-label", label); button.replaceChildren(icon(glyph), node("span", label)); navigation.appendChild(button);
+        }
+        overview.appendChild(navigation);
+        const outputs = Array.from($("sessionFiles").children).filter(item => item.tagName === "BUTTON"), owner = selected?.id;
+        if (outputs.length) {
+          const group = node("section", undefined, "workspace-overview-section"); group.appendChild(node("h3", "Files · " + outputs.length, "workspace-overview-section-heading"));
+          for (const item of outputs) {
+            const name = item.children[item.children.length - 1]?.textContent || item.textContent;
+            const button = action(name, () => { if (selected?.id !== owner) return; setOverviewOpen(false); showWorkspaceTab("files"); item.click(); });
+            button.className = "workspace-overview-row"; button.title = item.title || name;
+            button.replaceChildren(icon("description"), node("span", name)); group.appendChild(button);
+          }
+          overview.appendChild(group);
+        }
+        if (selected && (job?.conversationId === selected.id || remoteOwner?.conversationId === selected.id)) {
+          const group = node("section", undefined, "workspace-overview-section");
+          group.append(node("h3", "Current task", "workspace-overview-section-heading"), node("p", remoteOwner?.conversationId === selected?.id ? remoteOwner.message : job.recovery ? "Status unavailable" : "Running", "workspace-label")); overview.appendChild(group);
+        }
+      }
+      function renderWorkspaceSummary() {
+        renderOverview();
+        const review = $("reviewWorkspace"), terminal = $("terminalWorkspace"), turns = selected?.turns || [];
+        review.replaceChildren(node("h2", "Agent changes", "workspace-section-heading"));
+        terminal.replaceChildren(node("h2", "Terminal", "workspace-section-heading"), node("p", "Command history", "workspace-label"));
+        let changeCount = 0, commandCount = 0;
+        for (const [index, turn] of turns.entries()) {
+          const changes = (turn.changes || []).filter(change => typeof change.path === "string" && change.path);
+          if (changes.length) {
+            review.appendChild(node("h3", "Turn " + (index + 1), "workspace-section-heading"));
+            for (const change of changes) {
+              const button = action(change.path, () => openChange(change)); button.className = "workspace-review-file"; button.title = change.path;
+              button.replaceChildren(icon("difference"), node("span", change.path)); review.appendChild(button); changeCount++;
+            }
+          }
+          if (turn.changes_complete === false) review.appendChild(node("p", "部分文件未纳入改动预览", "workspace-label"));
+          if (turn.changes_supported === false) review.appendChild(node("p", "文件改动记录不可用", "workspace-label"));
+          const commands = new Map();
+          for (const [eventIndex, event] of (turn.events || []).entries()) {
+            if (event.type !== "command" && !["run_command", "command"].includes(String(event.tool_name || "").toLowerCase())) continue;
+            const key = event.step_index ?? event.sequence ?? eventIndex;
+            if (!commands.has(key)) commands.set(key, []); commands.get(key).push(event);
+          }
+          for (const events of commands.values()) {
+            const command = node("section", undefined, "workspace-command");
+            command.append(node("h3", "Turn " + (index + 1) + " · " + String(events.at(-1).state || turn.status || ""), "workspace-section-heading"), node("pre", events.map(event => event.text || "").join("\n")));
+            terminal.appendChild(command); commandCount++;
+          }
+        }
+        if (!changeCount && !turns.some(turn => turn.changes_supported === false || turn.changes_complete === false)) review.appendChild(node("p", "No file changes in this conversation.", "workspace-label"));
+        if (!commandCount) terminal.appendChild(node("p", "Run a project task to see its command output here.", "workspace-label"));
+      }
+      function workspaceLayout() {
+        const owner = selected?.id || "";
+        if (!workspaceLayouts.has(owner)) workspaceLayouts.set(owner, {tabs:[], active:"launcher"});
+        return workspaceLayouts.get(owner);
+      }
+      function syncWorkspaceView() {
+        const layout = workspaceLayout(), path = $("previewPath").textContent;
+        const emptyPreview = layout.tabs.indexOf("preview");
+        if (emptyPreview >= 0 && !path && !previewFile && !activeDiff) {
+          layout.tabs.splice(emptyPreview, 1);
+          if (layout.active === "preview") workspaceTab = layout.active = layout.tabs[emptyPreview - 1] || layout.tabs[emptyPreview] || "launcher";
+        }
+        if (layout.tabs.includes("preview")) {
+          $("workspacePreviewTab").replaceChildren(icon("description"), node("span", String(path || previewFile?.name || "File").split(/[\\/]/).at(-1), "workspace-tab-label"));
+          $("workspacePreviewTab").title = path || previewFile?.name || "File";
+        }
+        for (const [key, id, panel] of workspaceTabs) {
+          const opened = layout.tabs.includes(key);
+          $(id).hidden = !opened;
+          const group = $("workspace" + key[0].toUpperCase() + key.slice(1) + "Group");
+          if (group) group.hidden = !opened;
+          $(id).setAttribute("aria-selected", String(key === workspaceTab)); $(id).tabIndex = key === workspaceTab ? 0 : -1;
+          $(panel).hidden = key !== workspaceTab;
+        }
+        $("workspaceLauncher").hidden = workspaceTab !== "launcher";
+      }
+      function showWorkspaceTab(tab, initialUrl) {
+        if (tab !== "launcher" && !workspaceTabs.some(([key]) => key === tab)) return;
+        if (tab === "browser" && browserClosing.has(selected?.id)) return;
+        const layout = workspaceLayout();
+        if (tab !== "launcher" && !layout.tabs.includes(tab)) layout.tabs.push(tab);
+        workspaceTab = layout.active = tab; $("projectPanel").hidden = false; controls(); fitWorkspace();
+        const selectedTab = workspaceTabs.find(([key]) => key === workspaceTab);
+        if (selectedTab) $(selectedTab[1]).scrollIntoView?.({block:"nearest",inline:"nearest"});
+        if (tab === "launcher") { filterWorkspaceChoices(); $("workspaceTabSearch").focus(); }
+        if (tab === "browser") {
+          if (initialUrl) { $("browserUrl").value = initialUrl; browserAction("open", {url:initialUrl,...browserViewportSize()}); }
+          else restoreBrowser(true);
+        }
+      }
+      function closeWorkspaceTab(tab) {
+        if (tab === "browser") { browserAction("close"); return; }
+        if (tab === "preview") {
+          previewRequest++; previewFile = null; activeDiff = null;
+          $("previewPath").textContent = $("sessionFileSource").textContent = "";
+          $("preview").textContent = "选择文件查看内容"; $("workspaceImage").hidden = true; $("workspaceImage").src = "";
+        }
+        removeWorkspaceTab(tab);
+      }
+      function removeWorkspaceTab(tab) {
+        const layout = workspaceLayout(), index = layout.tabs.indexOf(tab);
+        if (index < 0) return;
+        layout.tabs.splice(index, 1);
+        if (layout.active === tab) workspaceTab = layout.active = layout.tabs[index - 1] || layout.tabs[index] || "launcher";
+        controls(); fitWorkspace();
+      }
+      function filterWorkspaceChoices() {
+        const query = $("workspaceTabSearch").value.trim().toLowerCase(), matches = [];
+        for (const tab of ["review","files","terminal","browser"]) {
+          const matched = tab.includes(query) || (tab === "files" && "open file".includes(query));
+          $("workspaceLaunch" + tab[0].toUpperCase() + tab.slice(1)).hidden = !matched;
+          if (matched) matches.push(tab);
+        }
+        return matches;
+      }
+      function workspaceBounds() {
+        const available = workspaceElement.getBoundingClientRect().width;
+        const history = $("historyDrawer").hidden ? 0 : $("historyDrawer").getBoundingClientRect().width;
+        const viewport = window.innerWidth || available;
+        const maximum = Math.max(0, Math.floor(viewport <= 800 ? Math.min(available - 24, viewport * .92) : available - history - 300));
+        return {minimum:Math.min(260, maximum), maximum};
+      }
+      function resizeWorkspace(width, persist = false) {
+        if (!Number.isFinite(width)) return;
+        const bounds = workspaceBounds(); width = Math.round(Math.max(bounds.minimum, Math.min(bounds.maximum, width)));
+        $("projectPanel").style.width = width + "px";
+        for (const [key, value] of Object.entries({min:bounds.minimum,max:bounds.maximum,now:width})) $("workspaceResize").setAttribute("aria-value" + key, String(value));
+        if (persist) { try { window.localStorage?.setItem("gemini.workspace.width", String(width)); } catch (_) {} }
+      }
+      function fitWorkspace() {
+        if (!$("projectPanel").hidden) resizeWorkspace(parseFloat($("projectPanel").style.width) || $("projectPanel").getBoundingClientRect().width || 480);
+      }
+      const workspaceResize = $("workspaceResize");
+      workspaceResize.addEventListener("keydown", e => {
+        const bounds = workspaceBounds(), width = parseFloat($("projectPanel").style.width) || $("projectPanel").getBoundingClientRect().width;
+        const value = {ArrowLeft:width + 32,ArrowRight:width - 32,Home:bounds.minimum,End:bounds.maximum,Enter:480}[e.key];
+        if (value === undefined) return; e.preventDefault(); resizeWorkspace(value, true);
+      });
+      workspaceResize.addEventListener("dblclick", () => resizeWorkspace(480, true));
+      workspaceResize.addEventListener("pointerdown", e => {
+        if (e.button !== 0 || !Number.isFinite(e.clientX)) return;
+        e.preventDefault(); workspaceDrag = {id:e.pointerId,right:$("projectPanel").getBoundingClientRect().right}; workspaceResize.setPointerCapture?.(e.pointerId);
+      });
+      workspaceResize.addEventListener("pointermove", e => {
+        if (!workspaceDrag || workspaceDrag.id !== e.pointerId || !Number.isFinite(e.clientX)) return;
+        e.preventDefault(); const width = workspaceDrag.right - e.clientX;
+        if (width < workspaceBounds().minimum / 2) { finishWorkspaceResize(e); $("projectPanel").hidden = true; controls(); }
+        else resizeWorkspace(width);
+      });
+      function finishWorkspaceResize(e) {
+        if (!workspaceDrag || workspaceDrag.id !== e.pointerId) return;
+        workspaceDrag = null; resizeWorkspace(parseFloat($("projectPanel").style.width), true);
+        if (workspaceResize.hasPointerCapture?.(e.pointerId)) workspaceResize.releasePointerCapture(e.pointerId);
+      }
+      workspaceResize.addEventListener("pointerup", finishWorkspaceResize); workspaceResize.addEventListener("pointercancel", finishWorkspaceResize);
+      window.addEventListener("resize", fitWorkspace);
+      try { const width = Number(window.localStorage?.getItem("gemini.workspace.width")); if (width > 0) resizeWorkspace(width); } catch (_) {}
+      function safeBrowserUrl(raw) {
+        let value = String(raw).trim();
+        if (/^(?:[a-z\d.-]+|\[[a-f\d:]+\])(?::\d+)?(?:\/|$)/i.test(value) && !/^https?:\/\//i.test(value)) {
+          value = (/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(value) ? "http://" : "https://") + value;
+        }
+        const url = new URL(value);
+        if (!["http:", "https:"].includes(url.protocol) || !url.hostname || url.username || url.password) throw new Error("网页地址仅支持不含登录信息的 http 或 https");
+        return url.href;
+      }
+      function browserState(state, message = "") {
+        $("browserPage").dataset.state = state;
+        $("browserStatus").textContent = message;
+        $("browserStatus").hidden = state === "active";
+        $("browserEmpty").hidden = state === "active" || (state === "loading" && !$("browserScreenshot").hidden);
+        $("browserRetry").hidden = state !== "error";
+      }
+      function browserViewportSize() {
+        const width = $("browserPage").clientWidth, height = $("browserPage").clientHeight;
+        if (!(width > 0 && height > 0)) return null;
+        return {width:Math.max(240,Math.min(1280,Math.round(width))),height:Math.max(160,Math.min(900,Math.round(height)))};
+      }
+      function renderBrowser(value) {
+        browserSnapshot = value.active ? {...browserSnapshot,...value} : value;
+        if (value.url && !browserAddressDirty) $("browserUrl").value = String(value.url);
+        const shot = browserSnapshot.screenshot, valid = browserSnapshot.active && shot && /^image\/(jpeg|png|webp)$/.test(shot.mime) && typeof shot.data === "string" && /^[A-Za-z0-9+/=\r\n]+$/.test(shot.data) && shot.width > 0 && shot.height > 0;
+        $("browserScreenshot").hidden = !valid; $("browserScreenshot").src = valid ? "data:" + shot.mime + ";base64," + shot.data : "";
+        $("browserViewport").hidden = !valid;
+        $("browserViewport").setAttribute("aria-label", String(browserSnapshot.title || "Web page"));
+        $("browserViewport").title = "画面自动更新 · 点击网页后可直接输入";
+        browserState(value.supported === false ? "error" : valid ? "active" : value.active ? "loading" : "empty", value.supported === false ? "Browser unavailable" : value.active ? "Loading…" : "Enter a URL to browse");
+      }
+      function browserVisible() {
+        return ready && selected && workspaceTab === "browser" && !$("projectPanel").hidden && document.visibilityState !== "hidden";
+      }
+      function stopBrowserObservation() {
+        clearTimeout(browserTimer); browserTimer = null; browserObservation++; browserObserving = false;
+      }
+      function syncBrowserObservation() {
+        if (!browserVisible()) {
+          browserInputs.length = 0; browserComposing = false; $("browserPageInput").value = "";
+          if (browserTimer || browserObserving) stopBrowserObservation(); return;
+        }
+        const agentActive = job?.conversationId === selected.id || remoteOwner?.conversationId === selected.id || selected.read_only;
+        if (browserTimer || browserObserving || browserBusy || mutating || browserObservationFailed || browserInputs.length || (!browserSnapshot?.active && !agentActive)) return;
+        browserTimer = setTimeout(() => { browserTimer = null; observeBrowser(); }, 1200);
+      }
+      async function observeBrowser() {
+        if (!browserVisible() || browserBusy || browserObserving || mutating || browserInputs.length) { syncBrowserObservation(); return; }
+        const size = browserViewportSize(), shot = browserSnapshot?.screenshot;
+        if (browserSnapshot?.active && size && shot && (shot.width !== size.width || shot.height !== size.height) && !job && !remoteOwner && !selected.read_only) {
+          await browserAction("resize", size); return;
+        }
+        const owner = selected.id, version = selectionVersion, requestId = browserRequest, token = ++browserObservation;
+        const current = () => token === browserObservation && owner === selected?.id && version === selectionVersion && requestId === browserRequest && browserVisible();
+        browserObserving = true;
+        try {
+          let value = await tool("gemini_browser", {conversation_id:owner,action:browserSnapshot?.active ? "screenshot" : "status"});
+          if (!current()) return;
+          if (value.conversation_id && value.conversation_id !== owner) throw new Error("浏览器返回了其他对话的数据");
+          if (value.active && !value.screenshot && !browserSnapshot?.active) {
+            value = await tool("gemini_browser", {conversation_id:owner,action:"screenshot"});
+            if (!current()) return;
+            if (value.conversation_id && value.conversation_id !== owner) throw new Error("浏览器返回了其他对话的数据");
+          }
+          renderBrowser(value); workspaceControls();
+        } catch (e) {
+          if (current()) { browserObservationFailed = true; browserState("error", e.message); }
+        } finally {
+          if (token === browserObservation) { browserObserving = false; syncBrowserObservation(); }
+        }
+      }
+      async function browserAction(actionName, args = {}, attach = false) {
+        if (!ready || !selected || browserClosing.has(selected.id) || (browserBusy && actionName !== "close") || (actionName !== "status" && (job || remoteOwner || selected.read_only || mutating))) return;
+        const owner = selected.id, version = selectionVersion, requestId = ++browserRequest;
+        if (actionName === "close") { browserClosing.add(owner); stopBrowserObservation(); browserInputs.length = 0; browserRefreshPending = ""; removeWorkspaceTab("browser"); }
+        clearTimeout(browserTimer); browserTimer = null; browserObservationFailed = false;
+        if (["open","back","forward","reload"].includes(actionName)) browserAddressDirty = false;
+        browserBusy = true; controls();
+        if (actionName !== "status") browserState("loading", "Loading…");
+        try {
+          const value = await tool("gemini_browser", {conversation_id:owner, action:actionName, ...args});
+          if (selected?.id !== owner || selectionVersion !== version || browserRequest !== requestId) return;
+          if (actionName !== "status" && (job || remoteOwner || selected?.read_only || mutating)) return;
+          if (value.conversation_id && value.conversation_id !== owner) throw new Error("浏览器返回了其他对话的数据");
+          renderBrowser(value);
+          if (actionName === "close") { browserSnapshot = null; $("browserUrl").value = ""; browserAddressDirty = false; $("browserScreenshot").hidden = true; $("browserScreenshot").src = ""; }
+          if (attach && value.active && value.supported !== false) {
+            let content = "网页: " + String(value.url || "") + "\n标题: " + String(value.title || "") + "\n\n" + String(value.text || "");
+            content = content.slice(0, 12000); while (utf8Size(content) > 30000) content = content.slice(0, -100);
+            const context = {name:"网页上下文.txt", mime:"text/plain", content}; validateAttachments([...attachments, context]); attachments.push(context); renderAttachments(); saveDraft(); status.textContent = "网页上下文已添加";
+          }
+          return value;
+        } catch (e) { if (selected?.id === owner && selectionVersion === version && browserRequest === requestId) { browserObservationFailed = true; browserState("error", e.message); fail(e); } }
+        finally { if (actionName === "close") browserClosing.delete(owner); if (browserRequest === requestId) { browserBusy = false; controls(); drainBrowserInput(); drainBrowserRefresh(); } }
+      }
+      function drainBrowserRefresh() {
+        if (!browserRefreshPending || browserBusy || job || remoteOwner || selected?.read_only || mutating) return;
+        const owner = browserRefreshPending; browserRefreshPending = "";
+        if (selected?.id === owner && workspaceTab === "browser" && !$("projectPanel").hidden) restoreBrowser();
+      }
+      async function restoreBrowser(openDefault = false) {
+        const owner = selected?.id, version = selectionVersion;
+        const value = await browserAction("status");
+        if (selected?.id !== owner || selectionVersion !== version || workspaceTab !== "browser" || $("projectPanel").hidden || !value) return;
+        if (value.active) await browserAction(job || remoteOwner || selected?.read_only ? "status" : "read");
+        else if (openDefault && !job && !remoteOwner && !selected?.read_only && !mutating) {
+          try { await browserAction("open", {url:safeBrowserUrl($("browserUrl").value || "https://www.google.com/"),...browserViewportSize()}); } catch(e) { browserState("error", e.message); }
+        }
+      }
+      function queueBrowserInput(actionName, args) {
+        if (!browserVisible() || job || remoteOwner || selected.read_only || mutating || !browserSnapshot?.active) return;
+        if (actionName === "input" && (!args.text || args.text.length > 8000)) return;
+        const last = browserInputs.at(-1);
+        if (actionName === "input" && last?.actionName === "input" && last.args.text.length + args.text.length <= 8000) last.args.text += args.text;
+        else browserInputs.push({owner:selected.id,version:selectionVersion,actionName,args});
+        drainBrowserInput();
+      }
+      function drainBrowserInput() {
+        if (browserBusy) return;
+        if (!browserVisible()) { browserInputs.length = 0; return; }
+        while (browserInputs.length) {
+          const next = browserInputs.shift();
+          if (next.owner === selected?.id && next.version === selectionVersion && !job && !remoteOwner && !selected.read_only && !mutating && browserSnapshot?.active) { browserAction(next.actionName, next.args); return; }
+        }
+        syncBrowserObservation();
+      }
+      for (const [key, id] of workspaceTabs) {
+        $(id).addEventListener("click", () => showWorkspaceTab(key));
+        $(id).addEventListener("keydown", e => {
+          if (!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
+          const visible = workspaceLayout().tabs.map(tab => workspaceTabs.find(([key]) => key === tab)), index = visible.findIndex(([tab]) => tab === key);
+          if (!visible.length) return;
+          const next = e.key === "Home" ? 0 : e.key === "End" ? visible.length - 1 : (index + (e.key === "ArrowRight" ? 1 : -1) + visible.length) % visible.length;
+          e.preventDefault(); showWorkspaceTab(visible[next][0]); $(visible[next][1]).focus();
+        });
+      }
+      $("copyPreview").addEventListener("click", async () => { if (!previewFile || previewFile.data) return; try { await copy(previewFile.content || ""); } catch(e) { fail(e); } });
+      for (const [id, tab] of [["workspaceFilesClose","files"],["workspaceReviewClose","review"],["workspaceTerminalClose","terminal"],["closePreview","preview"]]) $(id).addEventListener("click", () => closeWorkspaceTab(tab));
+      $("workspaceNewTab").addEventListener("click", () => { $("workspaceTabSearch").value = ""; showWorkspaceTab("launcher"); });
+      for (const tab of ["review","files","terminal","browser"]) $("workspaceLaunch" + tab[0].toUpperCase() + tab.slice(1)).addEventListener("click", () => showWorkspaceTab(tab));
+      $("workspaceTabSearch").addEventListener("input", filterWorkspaceChoices);
+      $("workspaceTabSearch").addEventListener("keydown", e => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        const query = $("workspaceTabSearch").value.trim();
+        if (/^https?:\/\//i.test(query) || /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]|$)/i.test(query) || /^(?:localhost|127(?:\.\d{1,3}){3}|\[[a-f\d:]+\])(?::\d+)?(?:[/?#]|$)/i.test(query)) {
+          try { showWorkspaceTab("browser", safeBrowserUrl(query)); } catch (error) { browserState("error", error.message); fail(error); }
+          return;
+        }
+        const tab = filterWorkspaceChoices()[0];
+        if (tab) showWorkspaceTab(tab);
+      });
+      $("browserOpen").addEventListener("click", () => { try { browserAction("open", {url:safeBrowserUrl($("browserUrl").value),...browserViewportSize()}); } catch(e) { browserState("error", e.message); } });
+      $("browserAddress").addEventListener("submit", e => { e.preventDefault(); $("browserOpen").click(); });
+      $("browserUrl").addEventListener("input", () => { browserAddressDirty = true; workspaceControls(); });
+      $("browserUrl").addEventListener("keydown", e => { if(e.key === "Enter") { e.preventDefault(); $("browserOpen").click(); } });
+      for (const [id, command] of [["browserBack","back"],["browserForward","forward"],["browserReload","reload"],["browserClose","close"]]) $(id).addEventListener("click", () => { if (!$(id).disabled) browserAction(command); });
+      $("browserContext").addEventListener("click", () => browserAction("read", {}, true));
+      $("browserRetry").addEventListener("click", () => { if (!$("browserRetry").disabled) $("browserOpen").click(); });
+      $("browserScreenshot").addEventListener("click", e => {
+        const shot = browserSnapshot?.screenshot, rect = $("browserScreenshot").getBoundingClientRect();
+        if (!shot || !rect.width || !rect.height || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
+        browserAction("click", {x:Math.max(0,Math.min(shot.width-1,Math.round((e.clientX-rect.left)*shot.width/rect.width))), y:Math.max(0,Math.min(shot.height-1,Math.round((e.clientY-rect.top)*shot.height/rect.height)))});
+        if (!$("browserPageInput").disabled) $("browserPageInput").focus();
+      });
+      $("browserScreenshot").addEventListener("wheel", e => { if (!browserSnapshot?.active || !Number.isFinite(e.deltaY) || !e.deltaY) return; e.preventDefault(); browserAction("scroll", {direction:e.deltaY > 0 ? "down" : "up"}); }, {passive:false});
+      $("browserViewport").addEventListener("focus", () => { if (!$("browserPageInput").disabled) $("browserPageInput").focus(); });
+      $("browserPageInput").addEventListener("input", e => { if (e.isComposing || browserComposing) return; const text = $("browserPageInput").value; $("browserPageInput").value = ""; queueBrowserInput("input", {text}); });
+      $("browserPageInput").addEventListener("compositionstart", () => { browserComposing = true; });
+      $("browserPageInput").addEventListener("compositionend", e => { browserComposing = false; const text = $("browserPageInput").value || e.data; $("browserPageInput").value = ""; queueBrowserInput("input", {text}); });
+      $("browserPageInput").addEventListener("keydown", e => { if (e.isComposing || browserComposing || e.ctrlKey || e.metaKey || e.altKey || !browserKeys.has(e.key)) return; e.preventDefault(); queueBrowserInput("key", {key:e.key,...(e.shiftKey ? {shift:true} : {})}); });
+      $("browserCapture").addEventListener("click", async () => {
+        if ($("browserCapture").disabled || !imagesAllowed()) return;
+        const owner = selected.id, version = selectionVersion, value = await browserAction("screenshot"), shot = value?.screenshot;
+        if (!shot || selected?.id !== owner || selectionVersion !== version) return;
+        try { const attachment = {name:"screenshot." + (shot.mime === "image/jpeg" ? "jpg" : "png"),mime:shot.mime,data:shot.data}; validateAttachments([...attachments,attachment]); attachments.push(attachment); renderAttachments(); saveDraft(); controls(); } catch(e) { fail(e); }
+      });
+      $("browserHostOpen").addEventListener("click", async () => { if(!hostCapabilities.openLinks || !browserSnapshot?.url) return; const owner=selected?.id; try { const result = await request("ui/open-link", {url:safeBrowserUrl(browserSnapshot.url)}); if(result?.isError) throw new Error("宿主无法打开链接"); } catch(e) { if(selected?.id===owner) fail(e); } });
+      document.addEventListener?.("visibilitychange", () => { if (document.visibilityState === "hidden") stopBrowserObservation(); else syncBrowserObservation(); });
+      window.addEventListener("pagehide", stopBrowserObservation);
+
+      staticIcons(); sizePrompt(); decorate();
+      if (window.NativeChatUX) nativeController = window.NativeChatUX.mount({
+        document, $, icon, tool, getSelected: () => selected, getRecords: () => records, getModels: () => modelCatalog,
+        getJob: () => job, isReady: () => ready && !mutating && !pendingContinuation,
+        getAttachments: () => attachments, getBranches: async () => selected?.project ? tool("gemini_project_git", { project_id: selected.project.id, action: "branches" }) : [],
+        switchBranch, updateSettings, changeProject, attachFileContext, createConversation, selectConversation,
+        remember: (value) => { const c = remember(value); if (selected?.id === c.id) selected = c; controls(); return c; },
+        refreshHistory, startQueued, saveDraft, onDraftChanged: () => { sizePrompt(); saveDraft(); controls(); },
+        openHistory: () => { $("historyDrawer").hidden = false; fitWorkspace(); $("historySearch").focus(); }, fail
+      });
+      $("workspaceOverviewTab").addEventListener("click", () => { if (!$("workspaceOverviewTab").disabled) setOverviewOpen(!overviewOpen); });
+      $("overviewWorkspace").hidden = true;
+      document.addEventListener?.("pointerdown", (e) => {
+        if (openedHistoryMenu && !openedHistoryMenu.parentNode?.contains(e.target)) { openedHistoryMenu.hidden = true; openedHistoryMenu = null; }
+        if (overviewOpen && !$("overviewWorkspace").contains(e.target) && !$("workspaceOverviewTab").contains(e.target)) setOverviewOpen(false);
+      });
+      document.addEventListener?.("keydown", (e) => {
+        if (e.key === "Escape" && overviewOpen) { e.preventDefault(); setOverviewOpen(false); $("workspaceOverviewTab").focus(); }
+        if ((e.ctrlKey || e.metaKey) && e.key?.toLowerCase() === "k") { e.preventDefault(); $("historyDrawer").hidden = false; fitWorkspace(); $("historySearch").focus(); }
+      });
+      (async () => {
+        try {
+          const r = await request("ui/initialize", {
+            appInfo: { name: "gemini-direct", version: "3.0.0" },
+            appCapabilities: {
+              availableDisplayModes: ["inline", "fullscreen"],
+            },
+            protocolVersion: "2026-01-26",
+          });
+          if (
+            !r?.hostCapabilities ||
+            !Object.prototype.hasOwnProperty.call(
+              r.hostCapabilities,
+              "serverTools",
+            )
+          )
+            throw new Error("宿主不支持应用工具调用");
+          hostCapabilities = r.hostCapabilities;
+          applyContext(r.hostContext || {});
+          try {
+            const preferences = JSON.parse($("nativePreferences").textContent || "{}");
+            const name = String(preferences.displayName || hostContext.user?.displayName || "").trim().slice(0, 80);
+            $("greeting").textContent = name ? "Welcome back, " + name + ". Where should we pick up?" : "Hey there, what should we build today?";
+          } catch (_) { /* Generic greeting remains available. */ }
+          post({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
+          let modelError = null;
+          try { await refreshModels(); } catch (e) {
+            modelError = e;
+            const placeholder = node("option", "Auto"); placeholder.value = "gemini-auto";
+            model.replaceChildren(placeholder); model.value = "gemini-auto";
+            status.textContent = e.message; status.dataset.visible = "true";
+          }
+          const value = await tool("gemini_history", { action: "list" });
+          Object.assign(capabilities, value.capabilities || {});
+          records = Array.isArray(value.conversations)
+            ? value.conversations
+            : [];
+          ready = true;
+          if (records.length)
+            await selectConversation(
+              (records.find((r) => r.status === "running") || records[0]).id,
+            );
+          else await createConversation();
+          if (selected) model.value = selected.model || model.value;
+          status.textContent = modelError ? modelError.message : remoteOwner
+            ? remoteOwner.message
+            : job
+              ? "正在恢复运行中的任务…"
+              : "已连接 · 可以开始对话";
+          controls();
+        } catch (e) {
+          fail(e);
+        }
+      })();
+    </script>
+  </body>
+</html>

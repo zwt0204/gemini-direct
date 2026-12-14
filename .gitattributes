@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.woff2 binary
+backend/patches/*.patch -whitespace
+licenses/*.txt -whitespace

@@ -1,0 +1,36 @@
+name: gemini-direct-backend
+services:
+  cookie-permissions:
+    image: gemini-web-to-api:local-native
+    user: "0:0"
+    network_mode: none
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["chown appuser:appgroup /cookies && chmod 700 /cookies"]
+    volumes:
+      - cookies:/cookies
+    restart: "no"
+  app:
+    image: gemini-web-to-api:local-native
+    build:
+      context: ./upstream
+    depends_on:
+      cookie-permissions:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:4981:4981"
+    env_file:
+      - .env
+    volumes:
+      - cookies:/home/appuser/.cookies
+    tmpfs:
+      - /tmp:rw,size=512m
+      - /home/appuser/.cache:rw,size=256m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:4981/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+volumes:
+  cookies:

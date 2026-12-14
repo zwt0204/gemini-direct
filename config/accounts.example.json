@@ -1,0 +1,9 @@
+{
+  "accounts": {
+    "account1": {
+      "label": "Gemini account",
+      "base_url": "http://127.0.0.1:4981/openai/v1",
+      "supports_images": false
+    }
+  }
+}
