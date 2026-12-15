@@ -133,10 +133,6 @@ Windows PowerShell DryRun 配置矩阵、固定基线补丁应用检查、两份
 均通过。1200px和640px模拟宿主预览无运行错误或横向溢出，独立标签关闭交互通过。
 新副本尚未执行真实插件安装或启动新的后端容器。
 
-## 仓库范围与许可
+## 许可
 
-`app/` 是六个 Python 模块及界面资源，`config/` 提供合成账号样例，`plugin/` 和 `scripts/` 负责本机安装，`backend/` 提供独立后端的部署模板与固定基线补丁。应用不导入后端 Go 源码。
-
-公开版采用项目自己的标识与装饰实现，保留界面与本地工具能力。Google Sans 和 Material 图标分别保留 OFL 与 Apache 2.0 许可；详情见 `THIRD_PARTY_NOTICES.md` 和 `licenses/`。后端补丁来源与上游 MIT 许可见后端说明。
-
-不要提交真实 `accounts.json`、`.env`、Cookie、聊天历史、附件、项目任务记录、Chrome 临时 profile、日志、安装备份或机器生成的 MCP 配置。本目录是独立仓库内容；是否发布到 GitHub、可见性与远程地址由仓库维护者决定。
+项目代码采用 [MIT 许可](LICENSE)，第三方资源及许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
